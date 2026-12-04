@@ -95,11 +95,11 @@
     rz.addEventListener('mousedown', (e) => {
       e.preventDefault(); rz.classList.add('drag');
       const split = $('#split'), rect = split.getBoundingClientRect();
-      const move = (ev) => { const w = Math.min(Math.max(rect.right - ev.clientX, 300), rect.width - 300); split.style.setProperty('--panelw', w + 'px'); };
+      const move = (ev) => { const w = Math.min(Math.max(rect.right - ev.clientX, 300), rect.width - 300); split.style.setProperty('--panelw', w + 'px'); rz.setAttribute('aria-valuenow', Math.round(w)); };
       const up = () => { rz.classList.remove('drag'); document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); R.mapview.resize(); };
       document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
     });
-    rz.addEventListener('keydown', (e) => { if (!/Arrow(Left|Right)/.test(e.key)) return; const split = $('#split'); const cur = parseInt(getComputedStyle(split).getPropertyValue('--panelw')) || 420; split.style.setProperty('--panelw', (cur + (e.key === 'ArrowLeft' ? 30 : -30)) + 'px'); R.mapview.resize(); });
+    rz.addEventListener('keydown', (e) => { if (!/Arrow(Left|Right)/.test(e.key)) return; const split = $('#split'); const cur = parseInt(getComputedStyle(split).getPropertyValue('--panelw')) || 420; const nw = Math.min(Math.max(cur + (e.key === 'ArrowLeft' ? 30 : -30), 300), 1200); split.style.setProperty('--panelw', nw + 'px'); rz.setAttribute('aria-valuenow', nw); R.mapview.resize(); });
     $('#panelBody').addEventListener('scroll', () => { if (!S.selectedId) A.paintRows(); });
     window.addEventListener('resize', U().debounce(() => { A.rowH = null; A.paintRows(); }, 120));
     document.addEventListener('keydown', A.keys);
@@ -242,9 +242,13 @@
       const el = $('#rtabs'); if (!el) return;
       if (!S.tabs.length) { el.hidden = true; el.innerHTML = ''; return; }
       el.hidden = false;
-      el.innerHTML = S.tabs.map((t) => '<div class="rtab" role="presentation"><button role="tab" aria-selected="' + (t.id === S.activeTab) + '" data-tab="' + esc(t.id) + '" title="' + esc(t.blank ? 'Empty tab: search an area' : t.label + ' · ' + (t.entities || []).length + ' locations' + (t.cached ? ' · cached' : '')) + '">' + esc(t.label) + (t.blank ? '' : ' <span class="n">' + (t.entities || []).length + '</span>') + '</button><button class="x" data-close="' + esc(t.id) + '" aria-label="Close tab ' + esc(t.label) + '">' + D().ICON.close + '</button></div>').join('') +
+      el.innerHTML = '<div class="rtablist" role="tablist" aria-label="Research tabs">' + S.tabs.map((t) => '<div class="rtab" role="presentation"><button role="tab" aria-selected="' + (t.id === S.activeTab) + '" tabindex="' + (t.id === S.activeTab ? 0 : -1) + '" data-tab="' + esc(t.id) + '" title="' + esc((t.blank ? 'Empty tab: search an area' : t.label + ' · ' + (t.entities || []).length + ' locations' + (t.cached ? ' · cached' : '')) + '. Delete closes the tab; arrow keys move between tabs.') + '">' + esc(t.label) + (t.blank ? '' : ' <span class="n">' + (t.entities || []).length + '</span>') + '</button><span class="x" data-close="' + esc(t.id) + '" aria-hidden="true" title="Close tab">' + D().ICON.close + '</span></div>').join('') + '</div>' +
         '<button class="rtab-add" id="tabAdd" title="New research tab (Ctrl+Alt+T)" aria-label="New research tab">' + D().ICON.plus + '</button>';
       el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => A.tabs.select(b.dataset.tab)));
+      el.querySelectorAll('[role="tab"]').forEach((b, i, all) => b.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Delete') { ev.preventDefault(); A.tabs.close(b.dataset.tab); const f = $('#rtabs [role="tab"][aria-selected="true"]'); if (f) f.focus(); }
+        if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); const n = all[(i + (ev.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; A.tabs.select(n.dataset.tab); const f = $('#rtabs [data-tab="' + n.dataset.tab + '"]'); if (f) f.focus(); }
+      }));
       el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); A.tabs.close(b.dataset.close); }));
       el.querySelector('#tabAdd').addEventListener('click', A.tabs.add);
     }

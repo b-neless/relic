@@ -414,6 +414,7 @@ details summary { cursor: pointer; color: var(--ink2); }
 .rtab button[aria-selected="true"] { color: var(--ink); }
 .rtab:has(button[aria-selected="true"]) { background: var(--panel2); border-color: var(--line2); box-shadow: inset 0 2px 0 var(--bronze); }
 .rtab .n { font-family: var(--mono); font-size: 11px; color: var(--bronze); margin-left: 4px; }
+.rtablist { display: flex; align-items: flex-end; gap: 2px; }
 .rtab .x { border: 0; background: transparent; color: var(--ink3); cursor: pointer; padding: 4px 8px 4px 2px; display: grid; place-items: center; }
 .rtab .x svg { width: 13px; height: 13px; }
 .rtab .x:hover { color: var(--ink); }
@@ -468,7 +469,7 @@ details summary { cursor: pointer; color: var(--ink2); }
       <section class="view" id="view-home" aria-label="Home"></section>
       <section class="view workspace" id="view-discover" aria-label="Discover" hidden>
         <div class="banner" id="cachedBanner" hidden><span id="cachedText"></span><button class="btn sm" id="rescan">Rescan now</button></div>
-        <div class="rtabs" id="rtabs" role="tablist" aria-label="Research tabs" hidden></div>
+        <div class="rtabs" id="rtabs" hidden></div>
         <div class="filterbar" id="filterbar" role="toolbar" aria-label="Filters"></div>
         <div class="split" id="split">
           <div class="mapwrap" id="mapwrap">
@@ -477,7 +478,7 @@ details summary { cursor: pointer; color: var(--ink2); }
             <div class="legend" id="legend" aria-label="Map legend"></div>
             <div class="maphint" id="maphint" hidden role="status"></div>
           </div>
-          <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize results panel" tabindex="0"></div>
+          <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize results panel (arrow keys)" tabindex="0" aria-valuemin="300" aria-valuemax="1200" aria-valuenow="420"></div>
           <aside class="panel" id="panel" aria-label="Results and dossier">
             <div class="panel-head" id="panelHead"></div>
             <div class="panel-body" id="panelBody"></div>
@@ -485,7 +486,7 @@ details summary { cursor: pointer; color: var(--ink2); }
         </div>
         <div class="activity closed" id="activity">
           <button class="act-head" id="actHead" aria-expanded="false" aria-controls="actBody"><span id="actTitle">No research running</span><span class="bar"><i id="actBar" style="width:0"></i></span><span class="small muted">Research activity</span></button>
-          <div class="act-body" id="actBody"><div><div class="sec">Pipeline</div><ul class="stages" id="stages"></ul></div><div><div class="sec">Sources</div><ul class="srcs" id="srcs" aria-live="polite"></ul></div></div>
+          <div class="act-body" id="actBody" tabindex="0" role="region" aria-label="Research activity details"><div><div class="sec">Pipeline</div><ul class="stages" id="stages"></ul></div><div><div class="sec">Sources</div><ul class="srcs" id="srcs" aria-live="polite"></ul></div></div>
         </div>
       </section>
       <section class="view" id="view-news" aria-label="News" hidden></section>
@@ -3928,7 +3929,7 @@ details summary { cursor: pointer; color: var(--ink2); }
       '<button class="btn sm" data-act="ask">' + D().ICON.ask + ' Ask</button>' +
       '<button class="btn sm" data-act="export">' + D().ICON.export + ' Report</button></div></div>' +
       '<div class="tabs" role="tablist">' + [['overview', 'Overview'], ['history', 'History'], ['evidence', 'Evidence (' + (e.records.length + (e.articles || []).length) + ')'], ['visiting', 'Visiting'], ['notes', 'My notes']].map(([k, l]) => '<button class="tab" role="tab" data-tab="' + k + '" aria-selected="' + (state.tab === k) + '">' + l + '</button>').join('') + '</div>' +
-      '<div class="dbody" id="dbody" role="tabpanel"></div></div>';
+      '<div class="dbody" id="dbody" role="tabpanel" tabindex="0" aria-labelledby="dname"></div></div>';
     host.querySelector('.mk').style.cssText = 'width:26px;height:26px;flex:none;margin-top:2px';
     host.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; host.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b)); X.body(); }));
     host.querySelector('[data-act="back"]').addEventListener('click', () => ctx.onBack());
@@ -5302,11 +5303,11 @@ details summary { cursor: pointer; color: var(--ink2); }
     rz.addEventListener('mousedown', (e) => {
       e.preventDefault(); rz.classList.add('drag');
       const split = $('#split'), rect = split.getBoundingClientRect();
-      const move = (ev) => { const w = Math.min(Math.max(rect.right - ev.clientX, 300), rect.width - 300); split.style.setProperty('--panelw', w + 'px'); };
+      const move = (ev) => { const w = Math.min(Math.max(rect.right - ev.clientX, 300), rect.width - 300); split.style.setProperty('--panelw', w + 'px'); rz.setAttribute('aria-valuenow', Math.round(w)); };
       const up = () => { rz.classList.remove('drag'); document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); R.mapview.resize(); };
       document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
     });
-    rz.addEventListener('keydown', (e) => { if (!/Arrow(Left|Right)/.test(e.key)) return; const split = $('#split'); const cur = parseInt(getComputedStyle(split).getPropertyValue('--panelw')) || 420; split.style.setProperty('--panelw', (cur + (e.key === 'ArrowLeft' ? 30 : -30)) + 'px'); R.mapview.resize(); });
+    rz.addEventListener('keydown', (e) => { if (!/Arrow(Left|Right)/.test(e.key)) return; const split = $('#split'); const cur = parseInt(getComputedStyle(split).getPropertyValue('--panelw')) || 420; const nw = Math.min(Math.max(cur + (e.key === 'ArrowLeft' ? 30 : -30), 300), 1200); split.style.setProperty('--panelw', nw + 'px'); rz.setAttribute('aria-valuenow', nw); R.mapview.resize(); });
     $('#panelBody').addEventListener('scroll', () => { if (!S.selectedId) A.paintRows(); });
     window.addEventListener('resize', U().debounce(() => { A.rowH = null; A.paintRows(); }, 120));
     document.addEventListener('keydown', A.keys);
@@ -5449,9 +5450,13 @@ details summary { cursor: pointer; color: var(--ink2); }
       const el = $('#rtabs'); if (!el) return;
       if (!S.tabs.length) { el.hidden = true; el.innerHTML = ''; return; }
       el.hidden = false;
-      el.innerHTML = S.tabs.map((t) => '<div class="rtab" role="presentation"><button role="tab" aria-selected="' + (t.id === S.activeTab) + '" data-tab="' + esc(t.id) + '" title="' + esc(t.blank ? 'Empty tab: search an area' : t.label + ' · ' + (t.entities || []).length + ' locations' + (t.cached ? ' · cached' : '')) + '">' + esc(t.label) + (t.blank ? '' : ' <span class="n">' + (t.entities || []).length + '</span>') + '</button><button class="x" data-close="' + esc(t.id) + '" aria-label="Close tab ' + esc(t.label) + '">' + D().ICON.close + '</button></div>').join('') +
+      el.innerHTML = '<div class="rtablist" role="tablist" aria-label="Research tabs">' + S.tabs.map((t) => '<div class="rtab" role="presentation"><button role="tab" aria-selected="' + (t.id === S.activeTab) + '" tabindex="' + (t.id === S.activeTab ? 0 : -1) + '" data-tab="' + esc(t.id) + '" title="' + esc((t.blank ? 'Empty tab: search an area' : t.label + ' · ' + (t.entities || []).length + ' locations' + (t.cached ? ' · cached' : '')) + '. Delete closes the tab; arrow keys move between tabs.') + '">' + esc(t.label) + (t.blank ? '' : ' <span class="n">' + (t.entities || []).length + '</span>') + '</button><span class="x" data-close="' + esc(t.id) + '" aria-hidden="true" title="Close tab">' + D().ICON.close + '</span></div>').join('') + '</div>' +
         '<button class="rtab-add" id="tabAdd" title="New research tab (Ctrl+Alt+T)" aria-label="New research tab">' + D().ICON.plus + '</button>';
       el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => A.tabs.select(b.dataset.tab)));
+      el.querySelectorAll('[role="tab"]').forEach((b, i, all) => b.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Delete') { ev.preventDefault(); A.tabs.close(b.dataset.tab); const f = $('#rtabs [role="tab"][aria-selected="true"]'); if (f) f.focus(); }
+        if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); const n = all[(i + (ev.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; A.tabs.select(n.dataset.tab); const f = $('#rtabs [data-tab="' + n.dataset.tab + '"]'); if (f) f.focus(); }
+      }));
       el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); A.tabs.close(b.dataset.close); }));
       el.querySelector('#tabAdd').addEventListener('click', A.tabs.add);
     }

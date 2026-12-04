@@ -24,7 +24,7 @@
       '<button class="btn sm" data-act="ask">' + D().ICON.ask + ' Ask</button>' +
       '<button class="btn sm" data-act="export">' + D().ICON.export + ' Report</button></div></div>' +
       '<div class="tabs" role="tablist">' + [['overview', 'Overview'], ['history', 'History'], ['evidence', 'Evidence (' + (e.records.length + (e.articles || []).length) + ')'], ['visiting', 'Visiting'], ['notes', 'My notes']].map(([k, l]) => '<button class="tab" role="tab" data-tab="' + k + '" aria-selected="' + (state.tab === k) + '">' + l + '</button>').join('') + '</div>' +
-      '<div class="dbody" id="dbody" role="tabpanel"></div></div>';
+      '<div class="dbody" id="dbody" role="tabpanel" tabindex="0" aria-labelledby="dname"></div></div>';
     host.querySelector('.mk').style.cssText = 'width:26px;height:26px;flex:none;margin-top:2px';
     host.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; host.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b)); X.body(); }));
     host.querySelector('[data-act="back"]').addEventListener('click', () => ctx.onBack());

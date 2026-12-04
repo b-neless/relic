@@ -38,7 +38,7 @@
       <section class="view" id="view-home" aria-label="Home"></section>
       <section class="view workspace" id="view-discover" aria-label="Discover" hidden>
         <div class="banner" id="cachedBanner" hidden><span id="cachedText"></span><button class="btn sm" id="rescan">Rescan now</button></div>
-        <div class="rtabs" id="rtabs" role="tablist" aria-label="Research tabs" hidden></div>
+        <div class="rtabs" id="rtabs" hidden></div>
         <div class="filterbar" id="filterbar" role="toolbar" aria-label="Filters"></div>
         <div class="split" id="split">
           <div class="mapwrap" id="mapwrap">
@@ -47,7 +47,7 @@
             <div class="legend" id="legend" aria-label="Map legend"></div>
             <div class="maphint" id="maphint" hidden role="status"></div>
           </div>
-          <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize results panel" tabindex="0"></div>
+          <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize results panel (arrow keys)" tabindex="0" aria-valuemin="300" aria-valuemax="1200" aria-valuenow="420"></div>
           <aside class="panel" id="panel" aria-label="Results and dossier">
             <div class="panel-head" id="panelHead"></div>
             <div class="panel-body" id="panelBody"></div>
@@ -55,7 +55,7 @@
         </div>
         <div class="activity closed" id="activity">
           <button class="act-head" id="actHead" aria-expanded="false" aria-controls="actBody"><span id="actTitle">No research running</span><span class="bar"><i id="actBar" style="width:0"></i></span><span class="small muted">Research activity</span></button>
-          <div class="act-body" id="actBody"><div><div class="sec">Pipeline</div><ul class="stages" id="stages"></ul></div><div><div class="sec">Sources</div><ul class="srcs" id="srcs" aria-live="polite"></ul></div></div>
+          <div class="act-body" id="actBody" tabindex="0" role="region" aria-label="Research activity details"><div><div class="sec">Pipeline</div><ul class="stages" id="stages"></ul></div><div><div class="sec">Sources</div><ul class="srcs" id="srcs" aria-live="polite"></ul></div></div>
         </div>
       </section>
       <section class="view" id="view-news" aria-label="News" hidden></section>
