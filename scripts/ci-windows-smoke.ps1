@@ -42,6 +42,8 @@ try {
   Shot 'ci-installed-second-launch.png'
   Stop-Process -Id $app2.Id
   Start-Sleep -Seconds 3
+  Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep -Seconds 2
   if ($env:RELIC_E2E_TOOLS) {
     Log 'in-app test: starting (scripts/ci-windows-e2e.mjs)'
     & node scripts/ci-windows-e2e.mjs $exe.FullName $env:RELIC_E2E_TOOLS 2>&1 | ForEach-Object { Write-Host $_ }

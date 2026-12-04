@@ -8,7 +8,7 @@
      - export written to Downloads\RELIC.
    Usage: node scripts/ci-windows-e2e.mjs <path-to-relic.exe> <playwright-core dir>
    Writes ci-e2e.txt, ci-e2e.json and ci-app-*.png in the current directory. */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,17 +23,31 @@ const facts = {};
 const check = (name, ok, extra) => { results.push([ok ? 'PASS' : 'FAIL', name, extra == null ? '' : String(extra)]); console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? '  [' + extra + ']' : '')); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* A WebView2 browser process left over from an earlier launch would be reused without the
+   debugging flag, so make sure none is running before each launch. */
+const killWebViews = async () => { spawnSync('taskkill', ['/F', '/IM', 'relic.exe']); spawnSync('taskkill', ['/F', '/IM', 'msedgewebview2.exe']); await sleep(3000); };
+const diag = () => {
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Select-Object -First 3 -ExpandProperty CommandLine; Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -eq " + PORT + " | Format-Table -AutoSize | Out-String"], { encoding: 'utf8' });
+  return (r.stdout || '').replace(/\s+/g, ' ').slice(0, 1500);
+};
+/* CI only: WebView2's per-app policy key, in addition to the environment variable. Removed at the end. */
+const POLICY = 'HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
+const setPolicy = (on) => on
+  ? spawnSync('reg', ['add', POLICY, '/v', 'relic.exe', '/t', 'REG_SZ', '/d', '--remote-debugging-port=' + PORT, '/f'], { encoding: 'utf8' })
+  : spawnSync('reg', ['delete', POLICY, '/v', 'relic.exe', '/f'], { encoding: 'utf8' });
 const launch = async () => {
+  await killWebViews();
+  setPolicy(true);
   const child = spawn(exe, [], { env: Object.assign({}, process.env, { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + PORT + ' --remote-allow-origins=*' }), stdio: 'ignore', detached: false });
   let browser = null;
   for (let i = 0; i < 60 && !browser; i++) { await sleep(1000); try { browser = await chromium.connectOverCDP('http://127.0.0.1:' + PORT); } catch (e) { /* not ready */ } }
-  if (!browser) throw new Error('Could not connect to the WebView2 debugging port');
+  if (!browser) { facts.diagnostics = diag(); throw new Error('Could not connect to the WebView2 debugging port. ' + facts.diagnostics.slice(0, 400)); }
   let page = null;
   for (let i = 0; i < 30 && !page; i++) { page = browser.contexts().flatMap((c) => c.pages()).find((p) => /index\.html|tauri\.localhost|^tauri:/.test(p.url()) || p.url().length > 0); if (!page) await sleep(500); }
   await page.waitForFunction(() => window.RELIC && window.RELIC.app && document.querySelector('#view-home .hero'), null, { timeout: 30000 });
   return { child, browser, page };
 };
-const quit = async (s) => { try { await s.browser.close(); } catch (e) { /* ignore */ } try { process.kill(s.child.pid); } catch (e) { /* ignore */ } spawn('taskkill', ['/F', '/IM', 'relic.exe']); await sleep(4000); };
+const quit = async (s) => { try { await s.browser.close(); } catch (e) { /* ignore */ } try { process.kill(s.child.pid); } catch (e) { /* ignore */ } await killWebViews(); };
 
 let s;
 try {
@@ -101,6 +115,7 @@ try {
   try { if (s) await s.page.screenshot({ path: 'ci-app-failure.png' }); } catch (x) { /* ignore */ }
 } finally {
   if (s) await quit(s);
+  setPolicy(false);
 }
 const pass = results.filter((r) => r[0] === 'PASS').length;
 const txt = results.map((r) => r.join(' | ')).join('\n') + '\n\n' + pass + '/' + results.length + ' passed · ' + new Date().toISOString() + ' · installed Windows app, live sources for one search';
