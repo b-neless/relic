@@ -1,0 +1,47 @@
+# Browser-build checks on Linux: core unit tests, bundle build, offline end-to-end UI test
+# (SYNTHETIC fixtures, no network), and the accessibility audit with axe-core.
+# Evidence is pushed to the `ci-results-web` branch.
+name: Web build, offline UI and accessibility tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'scripts/**', 'tests/**', '.github/workflows/web-tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web-tests
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test tools (playwright-core drives the system Chrome; axe-core for WCAG rules)
+        run: npm i --prefix ci-tools --no-audit --no-fund playwright-core@1.49.1 axe-core@4.10.2
+      - name: Unit tests
+        run: node tests/unit.test.mjs
+      - name: Build
+        run: node scripts/build.mjs
+      - name: Offline end-to-end UI test (SYNTHETIC fixtures)
+        run: RELIC_NODE_MODULES=$PWD/ci-tools/node_modules/ node tests/e2e.offline.mjs
+      - name: Accessibility audit (built-in checks + axe-core)
+        run: node tests/a11y.mjs $PWD/ci-tools/node_modules
+      - name: Push evidence to ci-results-web
+        if: always()
+        run: |
+          mkdir -p evidence/ci-web
+          cp -f tests/results/unit-latest.txt tests/results/e2e-offline-latest.txt tests/results/a11y-latest.json evidence/ci-web/ 2>/dev/null || true
+          cp -f tests/results/offline-*.png evidence/ci-web/ 2>/dev/null || true
+          echo "run ${{ github.run_number }} · commit ${{ github.sha }} · $(date -u +%FT%TZ)" > evidence/ci-web/RUN.txt
+          cd evidence && git init -q && git config user.name relic-ci && git config user.email relic-ci@users.noreply.github.com
+          git checkout -q -b ci-results-web && git add -A && git commit -q -m "Web CI evidence: run ${{ github.run_number }} (${{ github.sha }})"
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-results-web

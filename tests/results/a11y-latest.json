@@ -1,0 +1,14 @@
+{
+ "summary": {
+  "at": "2026-12-04T13:34:07.518Z",
+  "views": 24,
+  "textElementsChecked": 2387,
+  "builtInIssues": 0,
+  "builtInByKind": {},
+  "axe": "not installed in this environment",
+  "dialogTakesFocus": true,
+  "keyboardReachesSearchAndNav": true
+ },
+ "builtIn": [],
+ "axe": []
+}
