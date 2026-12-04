@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const svg = fs.readFileSync('app/assets/logo.svg');
 const sizes = [16, 24, 32, 48, 64, 128, 256, 512];
 const pngs = {};
-for (const s of sizes) { pngs[s] = await sharp(svg, { density: 72 * s / 64 * 4 }).resize(s, s).png().toBuffer(); fs.writeFileSync(`app/assets/icons/relic-${s}.png`, pngs[s]); }
+for (const s of sizes) { pngs[s] = await sharp(svg, { density: 72 * s / 64 * 4 }).resize(s, s).ensureAlpha().png().toBuffer(); fs.writeFileSync(`app/assets/icons/relic-${s}.png`, pngs[s]); }
 const icoSizes = [16, 24, 32, 48, 64, 128, 256];
 const header = Buffer.alloc(6); header.writeUInt16LE(0, 0); header.writeUInt16LE(1, 2); header.writeUInt16LE(icoSizes.length, 4);
 let offset = 6 + 16 * icoSizes.length; const dir = [], data = [];

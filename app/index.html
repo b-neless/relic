@@ -88,6 +88,7 @@
 <script src="src/ui/dossier.js"></script>
 <script src="src/ui/views.js"></script>
 <script src="src/ui/app.js"></script>
-<script>RELIC.app.boot();</script>
+<script src="src/desktop.js"></script>
+<script>(async () => { if (RELIC.desktop && RELIC.desktop.active) { try { await RELIC.desktop.init(); } catch (e) { console.error(e); } } RELIC.app.boot(); })();</script>
 </body>
 </html>

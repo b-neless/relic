@@ -102,6 +102,10 @@
 
   /* Downloads work in the local app; copying is offered as the alternative. */
   D.download = (filename, text, mime) => {
+    if (R.desktop && R.desktop.active) {
+      R.desktop.saveExport(filename, text).then((p) => D.toast('Saved to ' + p, '', 6000)).catch((e) => D.toast('Could not save: ' + e, 'err'));
+      return true;
+    }
     try {
       const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
       const a = document.createElement('a');
@@ -113,6 +117,10 @@
   };
   D.copy = async (text) => { try { await navigator.clipboard.writeText(text); D.toast('Copied to clipboard'); return true; } catch (e) { D.toast('Copy was refused by the browser', 'warn'); return false; } };
   D.openPrint = (html) => {
+    if (R.desktop && R.desktop.active) {
+      R.desktop.saveExport('RELIC report ' + new Date().toISOString().slice(0, 10) + '.html', html).then((p) => { D.toast('Report saved to ' + p + '. Opening it so you can print or save as PDF.', '', 7000); R.desktop.invoke('plugin:opener|open_path', { path: p }).catch(() => {}); }).catch((e) => D.toast('Could not save: ' + e, 'err'));
+      return true;
+    }
     const w = window.open('', '_blank');
     if (!w) { D.toast('The print window was blocked. Use “Download HTML” and print from your browser.', 'warn', 6000); return false; }
     w.document.open(); w.document.write(html); w.document.close();

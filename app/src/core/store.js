@@ -9,7 +9,13 @@
   const memory = {};
   const ls = (() => { try { const t = '__relic_t'; globalThis.localStorage.setItem(t, '1'); globalThis.localStorage.removeItem(t); return globalThis.localStorage; } catch (e) { return null; } })();
   const get = (k) => { try { return ls ? ls.getItem(k) : memory[k] || null; } catch (e) { return memory[k] || null; } };
-  const set = (k, v) => { try { if (ls) ls.setItem(k, v); else memory[k] = v; return true; } catch (e) { memory[k] = v; return false; } };
+  const set = (k, v) => {
+    let ok;
+    try { if (ls) ls.setItem(k, v); else memory[k] = v; ok = true; } catch (e) { memory[k] = v; ok = false; }
+    if (St && St.mirror) St.mirror(k, v); // desktop: durable SQLite copy
+    return ok;
+  };
+  let St = null;
 
   const blank = () => ({
     schema: SCHEMA, createdAt: new Date().toISOString(),
@@ -21,6 +27,7 @@
     if (!d || typeof d !== 'object') return blank();
     if (d.schema === SCHEMA) { const b = blank(); d.settings = Object.assign(b.settings, d.settings || {}); for (const k of Object.keys(b)) if (d[k] == null) d[k] = b[k]; return d; }
     set('relic.backup.' + Date.now(), JSON.stringify(d)); // keep a copy before any upgrade
+    if (St && St.backupHook) St.backupHook();
     return Object.assign(blank(), d, { schema: SCHEMA });
   };
 
@@ -28,8 +35,17 @@
   const listeners = [];
   const save = () => { const ok = set(KEY, JSON.stringify(data)); listeners.forEach((f) => f(data)); return ok; };
 
-  const St = {
+  St = {
     persistent: !!ls,
+    reload: () => { try { data = migrate(JSON.parse(get(KEY) || 'null')); } catch (e) { /* keep current */ } listeners.forEach((f) => f(data)); return data; },
+    saveQuiet: () => { set(KEY, JSON.stringify(data)); },
+    /* API keys: Windows Credential Manager in the desktop app; this device's local storage in the browser build. */
+    secret: (name, value) => {
+      const D = R.desktop && R.desktop.active ? R.desktop : null;
+      if (value === undefined) return D ? D.getSecret(name) : (data.settings[name + 'Key'] || '');
+      if (D) return D.setSecret(name, value);
+      data.settings[name + 'Key'] = value; save(); return Promise.resolve();
+    },
     data: () => data,
     on: (f) => listeners.push(f),
     save,
@@ -76,9 +92,10 @@
       const parsed = JSON.parse(json);
       if (!parsed || parsed.app !== 'RELIC' || !parsed.data) throw new Error('Not a RELIC export file');
       set('relic.backup.' + Date.now(), JSON.stringify(data));
+      if (St.backupHook) St.backupHook();
       data = migrate(parsed.data); save(); return data;
     },
-    clearAll: () => { set('relic.backup.' + Date.now(), JSON.stringify(data)); data = blank(); save(); set(SNAP, 'null'); },
+    clearAll: () => { set('relic.backup.' + Date.now(), JSON.stringify(data)); if (St.backupHook) St.backupHook(); data = blank(); save(); set(SNAP, 'null'); },
     usageBytes: () => { try { return (get(KEY) || '').length + (get(SNAP) || '').length; } catch (e) { return 0; } }
   };
   R.store = St;

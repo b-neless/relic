@@ -69,7 +69,7 @@
           s.state = s.count ? 'ok' : 'zero'; s.note = res.note || ''; s.capped = !!res.capped;
           s.retrievedAt = new Date().toISOString();
         } catch (e) {
-          s.state = e.kind === 'cancelled' ? 'cancelled' : e.kind === 'restricted' ? 'restricted' : 'failed'; s.error = e.message; job.errors.push(c.name + ': ' + e.message);
+          s.state = e.kind === 'cancelled' ? 'cancelled' : e.kind === 'restricted' ? 'restricted' : e.kind === 'budget' ? 'skipped-budget' : 'failed'; s.error = e.message; job.errors.push(c.name + ': ' + e.message);
         }
         s.ms = Date.now() - t0; s.stateLabel = P.SOURCE_STATES[s.state];
         done++; stage('query', 'running', done + ' of ' + runnable.length + ' complete');

@@ -43,7 +43,11 @@
       const timer = setTimeout(() => ctrl.abort(), o.timeoutMs);
       const started = Date.now();
       try {
-        const res = await spaced(host, () => fetch(url, { method: o.method || 'GET', headers: o.headers, body: o.body, signal: ctrl.signal, credentials: 'omit', referrerPolicy: 'strict-origin-when-cross-origin' }));
+        H.checkBudget(host);
+        const res = await spaced(host, () => (H.transport
+          ? Promise.race([H.transport(url, { method: o.method, headers: o.headers, body: o.body, timeoutMs: o.timeoutMs }), new Promise((_, rej) => ctrl.signal.addEventListener('abort', () => rej(Object.assign(new Error('Aborted'), { name: 'AbortError' })), { once: true }))])
+          : fetch(url, { method: o.method || 'GET', headers: o.headers, body: o.body, signal: ctrl.signal, credentials: 'omit', referrerPolicy: 'strict-origin-when-cross-origin' })));
+        H.countRequest(host);
         if (res.status === 429 || res.status >= 500) {
           if (attempt < o.retries) { attempt++; await new Promise((r) => setTimeout(r, (res.status === 429 ? 4000 : 1500) * attempt)); continue; }
           throw new SourceError(res.status === 429 ? 'rate-limited' : 'http', (res.status === 429 ? 'Rate limited by provider' : 'Provider error') + ' (HTTP ' + res.status + ')', res.status);
@@ -58,6 +62,12 @@
         H.log.push({ url, host, ms: Date.now() - started, ok: true, at: new Date().toISOString() });
         return out;
       } catch (e) {
+        if (H.transport && e && typeof e === 'string') {
+          H.log.push({ url, host, ms: Date.now() - started, ok: false, error: e });
+          if (/^timeout/.test(e)) throw new SourceError('timeout', 'Timed out after ' + Math.round(o.timeoutMs / 1000) + ' s');
+          if (/^blocked/.test(e)) throw new SourceError('restricted', e);
+          throw new SourceError('network', 'Network failure: ' + e.replace(/^network:\s*/, '').slice(0, 140));
+        }
         if (e instanceof SourceError) { H.log.push({ url, host, ms: Date.now() - started, ok: false, error: e.message }); throw e; }
         if (o.signal && o.signal.aborted) throw new SourceError('cancelled', 'Cancelled');
         if (e && e.name === 'AbortError') {
@@ -73,6 +83,25 @@
       }
     }
   };
+  /* Local-only mode and optional daily request budgets per host (Settings → Advanced). */
+  H.dayKey = () => new Date().toISOString().slice(0, 10);
+  H.checkBudget = (host) => {
+    const st = R.store && R.store.data ? R.store.data().settings : {};
+    if (st.localOnly) throw new SourceError('restricted', 'Local-only mode is on: RELIC is not contacting online sources (Settings → Privacy).');
+    const limit = st.budgets && st.budgets[host];
+    if (limit && limit > 0) {
+      const used = (R.store.data().usage || {})[H.dayKey() + ' ' + host] || 0;
+      if (used >= limit) throw new SourceError('budget', 'Daily request budget for ' + host + ' reached (' + limit + '). Change it in Settings → Advanced.');
+    }
+  };
+  H.countRequest = (host) => {
+    if (!R.store || !R.store.data) return;
+    const d = R.store.data(); d.usage = d.usage || {};
+    const k = H.dayKey() + ' ' + host; d.usage[k] = (d.usage[k] || 0) + 1;
+    Object.keys(d.usage).forEach((x) => { if (x.slice(0, 10) < H.dayKey()) delete d.usage[x]; });
+    R.store.saveQuiet && R.store.saveQuiet();
+  };
+
   H.json = (url, opts) => H.request(url, Object.assign({ as: 'json' }, opts));
   H.log = [];
   H.qs = (o) => Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
