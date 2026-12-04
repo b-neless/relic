@@ -138,7 +138,8 @@
 
   /* Ordering for lists: well-evidenced records first, never by "how abandoned". */
   const RANK = { 'Strong evidence': 4, 'Moderate evidence': 3, 'Limited evidence': 2, 'Conflicting evidence': 1.5, 'Outdated information': 1.2, 'Insufficient information': 1 };
-  S.evidenceRank = (e) => (RANK[e.assessments.identity.confidence] || 1) + (RANK[e.assessments.history.confidence] || 1) + (RANK[e.status.confidence] || 1) * 0.8 + Math.min(e.records.length, 4) * 0.5;
+  S.evidenceRank = (e) => (RANK[e.assessments.identity.confidence] || 1) + (RANK[e.assessments.history.confidence] || 1) + (RANK[e.status.confidence] || 1) * 0.8 + Math.min(e.records.length, 4) * 0.5
+    + (e.status.key !== 'uncertain' ? 1.5 : 0) + (e.wikipedia ? 1 : 0) + (e.designations.some((d) => /risk/i.test(d.label)) ? 1 : 0) - (e.flags && e.flags.minor ? 2.5 : 0);
 
   R.status = S;
 })(globalThis.RELIC = globalThis.RELIC || {});

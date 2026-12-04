@@ -381,7 +381,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   </div>
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0'; RELIC.BUILD = '2026-12-04T12:27:55.681Z';</script>
+<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0'; RELIC.BUILD = '2026-12-04T12:31:51.148Z';</script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>/* src/core/util.js */
 /* RELIC core utilities. Classic script: attaches to globalThis.RELIC so it runs
@@ -1177,7 +1177,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 
   /* Ordering for lists: well-evidenced records first, never by "how abandoned". */
   const RANK = { 'Strong evidence': 4, 'Moderate evidence': 3, 'Limited evidence': 2, 'Conflicting evidence': 1.5, 'Outdated information': 1.2, 'Insufficient information': 1 };
-  S.evidenceRank = (e) => (RANK[e.assessments.identity.confidence] || 1) + (RANK[e.assessments.history.confidence] || 1) + (RANK[e.status.confidence] || 1) * 0.8 + Math.min(e.records.length, 4) * 0.5;
+  S.evidenceRank = (e) => (RANK[e.assessments.identity.confidence] || 1) + (RANK[e.assessments.history.confidence] || 1) + (RANK[e.status.confidence] || 1) * 0.8 + Math.min(e.records.length, 4) * 0.5
+    + (e.status.key !== 'uncertain' ? 1.5 : 0) + (e.wikipedia ? 1 : 0) + (e.designations.some((d) => /risk/i.test(d.label)) ? 1 : 0) - (e.flags && e.flags.minor ? 2.5 : 0);
 
   R.status = S;
 })(globalThis.RELIC = globalThis.RELIC || {});
@@ -1197,6 +1198,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   const GENERIC = new Set(['church', 'chapel', 'mill', 'hotel', 'station', 'school', 'hospital', 'cinema', 'theatre', 'house', 'hall', 'street', 'road', 'lane', 'park', 'centre', 'works', 'farm', 'cottage', 'cottages', 'st', 'saint', 'mary', 'john', 'new', 'high', 'north', 'south', 'east', 'west', 'upper', 'lower', 'great', 'little', 'railway', 'public', 'inn', 'arms', 'bridge', 'castle', 'tower', 'wall', 'walls', 'gate', 'gates', 'lodge', 'court', 'place', 'square', 'row', 'terrace', 'way']);
   X.ID_KEYS = ['wikidata', 'nhle', 'hes', 'cadw', 'ni'];
   const ID_LABEL = { wikidata: 'Wikidata item', nhle: 'National Heritage List for England entry', hes: 'Historic Environment Scotland designation', cadw: 'Cadw record', ni: 'NI Historic Buildings reference' };
+
+  /* Minor listed structures (walls, tombs, kiosks…) stay searchable but rank below buildings. */
+  X.MINOR = /\b(walls?|gate ?piers?|gates|railings|tombs?|headstones?|chest tomb|monument to|memorial|milestones?|boundary (stone|post)|telephone kiosk|k6|pumps?|lamp ?posts?|mounting block|steps|outbuildings?|storeroom|stables?|barns?|cart ?shed|dovecote|pigsty|privy|well ?head|sundial|cross base|churchyard cross|lychgate|garden wall|ha-ha|urn|statue)\b/i;
 
   X.normName = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/\bsaint\b/g, 'st').replace(/\bst\./g, 'st')
     .replace(/['’]/g, '').replace(/[^a-z0-9À-ɏ ]+/g, ' ').split(/\s+/).filter((w) => w && !STOP.has(w));
@@ -1363,7 +1367,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       image: (rs.find((r) => r.image) || {}).image || null,
       description: (rs.find((r) => r.description) || {}).description || null,
       base: Object.assign({}, ...rs.map((r) => r.base || {})),
-      flags: Object.assign({}, ...rs.map((r) => r.flags || {})),
+      flags: Object.assign({ minor: X.MINOR.test(name) }, ...rs.map((r) => r.flags || {})),
       related: [], articles: []
     };
     X.evaluate(e, now);
@@ -1941,7 +1945,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       const body = arcgisEnvelope(area.bbox) + '&' + H().qs(Object.assign({ outFields: '*', resultOffset: offset, resultRecordCount: 2000, where: '1=1' }, extra || {}));
       // POST: category WHERE clauses can exceed URL length limits (HTTP 400 seen live on NHLE).
       const j = await H().json(layerUrl + '/query', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctx.signal, timeoutMs: 40000 });
-      if (j.error) throw new H().SourceError('http', 'ArcGIS error: ' + (j.error.message || JSON.stringify(j.error)).slice(0, 160));
+      if (j.error) throw new (H().SourceError)('http', 'ArcGIS error: ' + (j.error.message || JSON.stringify(j.error)).slice(0, 160));
       const f = j.features || [];
       out.push(...f);
       const exceeded = j.exceededTransferLimit || (j.properties && j.properties.exceededTransferLimit);
@@ -1961,8 +1965,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     applies: (a) => a.areaKm2 > C.osm.maxAreaKm2 ? { ok: false, state: 'skipped-budget', reason: 'Area is ' + Math.round(a.areaKm2).toLocaleString() + ' km²; RELIC limits Overpass queries to ' + C.osm.maxAreaKm2.toLocaleString() + ' km² to avoid overloading a community service. Narrow the area.' } : { ok: true },
     query: (a, deep) => {
       const b = a.bbox, bb = [b[1], b[0], b[3], b[2]].map((x) => x.toFixed(5)).join(',');
-      return '[out:json][timeout:60][maxsize:268435456];(' +
-        'nwr[~"^(disused|abandoned|demolished|razed|removed|destroyed|was):(amenity|shop|building|railway|man_made|leisure|tourism|office|industrial|craft|landuse|power|historic|military|aeroway|healthcare)$"~"."](' + bb + ');' +
+      // Explicit lifecycle keys (indexed lookups) instead of a key regex, which forces Overpass to scan every tag.
+      const life = [];
+      ['disused', 'abandoned', 'demolished', 'razed', 'was'].forEach((p) => ['amenity', 'shop', 'building', 'railway', 'man_made', 'leisure', 'tourism', 'industrial', 'landuse', 'historic', 'power', 'military', 'aeroway', 'craft', 'office'].forEach((k) => life.push('nwr["' + p + ':' + k + '"](' + bb + ');')));
+      return '[out:json][timeout:60][maxsize:268435456];(' + life.join('') +
         'nwr["historic"]["historic"!~"^(memorial|wayside_cross|wayside_shrine|boundary_stone|milestone|marker|stone|tomb|grave|grave_yard|cemetery|yes|district|citywalls|anchor|cannon|vehicle|locomotive|aircraft|ship|plaque|bench|stolperstein|highwater_mark|cross|statue|bust|sculpture|pound|well|trough|drinking_fountain|fountain|street_lamp|telephone|postbox|letter_box|pillar_box|mounting_block|tree_shrine|gallows|pillory|horse_trough|lamp)$"](' + bb + ');' +
         'nwr["building"="ruins"](' + bb + ');nwr["ruins"="yes"]["name"](' + bb + ');' +
         'way["railway"~"^(disused|abandoned|razed|dismantled)$"]["name"](' + bb + ');' +
@@ -1974,7 +1980,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     run: async (a, ctx) => {
       const body = 'data=' + encodeURIComponent(C.osm.query(a, ctx.params.mode === 'deep'));
       const j = await H().json('https://overpass-api.de/api/interpreter', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctx.signal, timeoutMs: 75000 });
-      if (j.remark && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements || []).length) throw new H().SourceError('http', 'Overpass: ' + j.remark.slice(0, 140));
+      if (j.remark && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements || []).length) throw new (H().SourceError)('http', 'Overpass: ' + j.remark.slice(0, 140));
       const recs = [];
       let dropped = 0;
       for (const el of j.elements || []) {
@@ -2111,7 +2117,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
         const listed = U().partialDate(p.ListDate);
         return base({
           id: 'nhle:' + p.ListEntry, source: 'nhle', sourceName: 'Historic England (NHLE)', sourceType: 'official-register',
-          name: p.Name, lat: pt[1], lon: pt[0], categories: T().fromText(p.Name, true), ids: { nhle: p.ListEntry },
+          name: p.Name, lat: pt[1], lon: pt[0], categories: R.resolve.MINOR.test(p.Name) ? [] : T().fromText(p.Name, true), ids: { nhle: p.ListEntry },
           designations: [{ label: 'Listed building', grade: p.Grade ? 'Grade ' + p.Grade : null, date: listed, ref: String(p.ListEntry) }],
           events: listed ? [{ date: listed, type: 'designation', label: 'Listed' + (p.Grade ? ' at Grade ' + p.Grade : '') + ' (NHLE ' + p.ListEntry + ')' }] : [],
           url: p.hyperlink || 'https://historicengland.org.uk/listing/the-list/list-entry/' + p.ListEntry, linkLabel: 'List entry ' + p.ListEntry,
@@ -2316,7 +2322,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
           details: [['DHR number', p.dhr_number || '—'], ['Type', p.site_type || '—'], ['Period', p.period || '—'], ['Condition', cond || '—']]
         }));
       }
-      if (failed.length === 4) throw new H().SourceError('http', failed.join('; '));
+      if (failed.length === 4) throw new (H().SourceError)('http', failed.join('; '));
       return { records: recs, note: hbr.length + ' historic buildings, ' + ihr.length + ' industrial, ' + har.length + ' at risk, ' + dhr.length + ' defence' + (failed.length ? ' · failed: ' + failed.join('; ') : '') };
     }
   };
@@ -2336,11 +2342,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       let raw;
       try { raw = await H().request(url, { signal: ctx.signal, timeoutMs: 30000, as: 'text' }); }
       catch (e) {
-        if (e.kind === 'network') throw new H().SourceError('restricted', 'GDELT does not allow direct browser requests (no CORS header). Open the results on GDELT and import them from the News view.');
+        if (e.kind === 'network') throw new (H().SourceError)('restricted', 'GDELT does not allow direct browser requests (no CORS header). Open the results on GDELT and import them from the News view.');
         throw e;
       }
       let j;
-      try { j = JSON.parse(raw); } catch (e) { throw new H().SourceError('parse', 'GDELT: ' + String(raw).slice(0, 140)); }
+      try { j = JSON.parse(raw); } catch (e) { throw new (H().SourceError)('parse', 'GDELT: ' + String(raw).slice(0, 140)); }
       const arts = C.gdelt.toArticles(j.articles || [], a.label, place);
       return { records: [], articles: arts, note: arts.length + ' articles mentioning "' + place + '" with heritage or closure terms' };
     }
@@ -2444,8 +2450,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     const query = '"' + n + '"' + (place ? ' "' + String(place).replace(/["()]/g, '') + '"' : '') + ' sourcecountry:UK';
     let raw;
     try { raw = await H().request('https://api.gdeltproject.org/api/v2/doc/doc?' + H().qs({ query, mode: 'ArtList', maxrecords: 30, format: 'json', sort: 'DateDesc' }), { signal, timeoutMs: 30000, as: 'text' }); }
-    catch (e) { if (e.kind === 'network') { const err = new H().SourceError('restricted', 'GDELT blocks direct browser requests'); err.viewUrl = R.connectors.gdelt.viewUrl(query); throw err; } throw e; }
-    let j; try { j = JSON.parse(raw); } catch (e) { throw new H().SourceError('parse', 'GDELT: ' + String(raw).slice(0, 120)); }
+    catch (e) { if (e.kind === 'network') { const err = new (H().SourceError)('restricted', 'GDELT blocks direct browser requests'); err.viewUrl = R.connectors.gdelt.viewUrl(query); throw err; } throw e; }
+    let j; try { j = JSON.parse(raw); } catch (e) { throw new (H().SourceError)('parse', 'GDELT: ' + String(raw).slice(0, 120)); }
     return (j.articles || []).map((x) => ({ id: 'gdelt:' + x.url, title: U().stripHtml(x.title), url: x.url, publisher: x.domain, seendate: x.seendate, retrievedAt: new Date().toISOString(), classification: R.news.classify(U().stripHtml(x.title), x.seendate) }));
   };
 

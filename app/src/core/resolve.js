@@ -12,6 +12,9 @@
   X.ID_KEYS = ['wikidata', 'nhle', 'hes', 'cadw', 'ni'];
   const ID_LABEL = { wikidata: 'Wikidata item', nhle: 'National Heritage List for England entry', hes: 'Historic Environment Scotland designation', cadw: 'Cadw record', ni: 'NI Historic Buildings reference' };
 
+  /* Minor listed structures (walls, tombs, kiosks…) stay searchable but rank below buildings. */
+  X.MINOR = /\b(walls?|gate ?piers?|gates|railings|tombs?|headstones?|chest tomb|monument to|memorial|milestones?|boundary (stone|post)|telephone kiosk|k6|pumps?|lamp ?posts?|mounting block|steps|outbuildings?|storeroom|stables?|barns?|cart ?shed|dovecote|pigsty|privy|well ?head|sundial|cross base|churchyard cross|lychgate|garden wall|ha-ha|urn|statue)\b/i;
+
   X.normName = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/\bsaint\b/g, 'st').replace(/\bst\./g, 'st')
     .replace(/['’]/g, '').replace(/[^a-z0-9À-ɏ ]+/g, ' ').split(/\s+/).filter((w) => w && !STOP.has(w));
   X.nameSim = (a, b) => {
@@ -177,7 +180,7 @@
       image: (rs.find((r) => r.image) || {}).image || null,
       description: (rs.find((r) => r.description) || {}).description || null,
       base: Object.assign({}, ...rs.map((r) => r.base || {})),
-      flags: Object.assign({}, ...rs.map((r) => r.flags || {})),
+      flags: Object.assign({ minor: X.MINOR.test(name) }, ...rs.map((r) => r.flags || {})),
       related: [], articles: []
     };
     X.evaluate(e, now);

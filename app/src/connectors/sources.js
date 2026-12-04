@@ -26,7 +26,7 @@
       const body = arcgisEnvelope(area.bbox) + '&' + H().qs(Object.assign({ outFields: '*', resultOffset: offset, resultRecordCount: 2000, where: '1=1' }, extra || {}));
       // POST: category WHERE clauses can exceed URL length limits (HTTP 400 seen live on NHLE).
       const j = await H().json(layerUrl + '/query', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctx.signal, timeoutMs: 40000 });
-      if (j.error) throw new H().SourceError('http', 'ArcGIS error: ' + (j.error.message || JSON.stringify(j.error)).slice(0, 160));
+      if (j.error) throw new (H().SourceError)('http', 'ArcGIS error: ' + (j.error.message || JSON.stringify(j.error)).slice(0, 160));
       const f = j.features || [];
       out.push(...f);
       const exceeded = j.exceededTransferLimit || (j.properties && j.properties.exceededTransferLimit);
@@ -46,8 +46,10 @@
     applies: (a) => a.areaKm2 > C.osm.maxAreaKm2 ? { ok: false, state: 'skipped-budget', reason: 'Area is ' + Math.round(a.areaKm2).toLocaleString() + ' km²; RELIC limits Overpass queries to ' + C.osm.maxAreaKm2.toLocaleString() + ' km² to avoid overloading a community service. Narrow the area.' } : { ok: true },
     query: (a, deep) => {
       const b = a.bbox, bb = [b[1], b[0], b[3], b[2]].map((x) => x.toFixed(5)).join(',');
-      return '[out:json][timeout:60][maxsize:268435456];(' +
-        'nwr[~"^(disused|abandoned|demolished|razed|removed|destroyed|was):(amenity|shop|building|railway|man_made|leisure|tourism|office|industrial|craft|landuse|power|historic|military|aeroway|healthcare)$"~"."](' + bb + ');' +
+      // Explicit lifecycle keys (indexed lookups) instead of a key regex, which forces Overpass to scan every tag.
+      const life = [];
+      ['disused', 'abandoned', 'demolished', 'razed', 'was'].forEach((p) => ['amenity', 'shop', 'building', 'railway', 'man_made', 'leisure', 'tourism', 'industrial', 'landuse', 'historic', 'power', 'military', 'aeroway', 'craft', 'office'].forEach((k) => life.push('nwr["' + p + ':' + k + '"](' + bb + ');')));
+      return '[out:json][timeout:60][maxsize:268435456];(' + life.join('') +
         'nwr["historic"]["historic"!~"^(memorial|wayside_cross|wayside_shrine|boundary_stone|milestone|marker|stone|tomb|grave|grave_yard|cemetery|yes|district|citywalls|anchor|cannon|vehicle|locomotive|aircraft|ship|plaque|bench|stolperstein|highwater_mark|cross|statue|bust|sculpture|pound|well|trough|drinking_fountain|fountain|street_lamp|telephone|postbox|letter_box|pillar_box|mounting_block|tree_shrine|gallows|pillory|horse_trough|lamp)$"](' + bb + ');' +
         'nwr["building"="ruins"](' + bb + ');nwr["ruins"="yes"]["name"](' + bb + ');' +
         'way["railway"~"^(disused|abandoned|razed|dismantled)$"]["name"](' + bb + ');' +
@@ -59,7 +61,7 @@
     run: async (a, ctx) => {
       const body = 'data=' + encodeURIComponent(C.osm.query(a, ctx.params.mode === 'deep'));
       const j = await H().json('https://overpass-api.de/api/interpreter', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctx.signal, timeoutMs: 75000 });
-      if (j.remark && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements || []).length) throw new H().SourceError('http', 'Overpass: ' + j.remark.slice(0, 140));
+      if (j.remark && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements || []).length) throw new (H().SourceError)('http', 'Overpass: ' + j.remark.slice(0, 140));
       const recs = [];
       let dropped = 0;
       for (const el of j.elements || []) {
@@ -196,7 +198,7 @@
         const listed = U().partialDate(p.ListDate);
         return base({
           id: 'nhle:' + p.ListEntry, source: 'nhle', sourceName: 'Historic England (NHLE)', sourceType: 'official-register',
-          name: p.Name, lat: pt[1], lon: pt[0], categories: T().fromText(p.Name, true), ids: { nhle: p.ListEntry },
+          name: p.Name, lat: pt[1], lon: pt[0], categories: R.resolve.MINOR.test(p.Name) ? [] : T().fromText(p.Name, true), ids: { nhle: p.ListEntry },
           designations: [{ label: 'Listed building', grade: p.Grade ? 'Grade ' + p.Grade : null, date: listed, ref: String(p.ListEntry) }],
           events: listed ? [{ date: listed, type: 'designation', label: 'Listed' + (p.Grade ? ' at Grade ' + p.Grade : '') + ' (NHLE ' + p.ListEntry + ')' }] : [],
           url: p.hyperlink || 'https://historicengland.org.uk/listing/the-list/list-entry/' + p.ListEntry, linkLabel: 'List entry ' + p.ListEntry,
@@ -401,7 +403,7 @@
           details: [['DHR number', p.dhr_number || '—'], ['Type', p.site_type || '—'], ['Period', p.period || '—'], ['Condition', cond || '—']]
         }));
       }
-      if (failed.length === 4) throw new H().SourceError('http', failed.join('; '));
+      if (failed.length === 4) throw new (H().SourceError)('http', failed.join('; '));
       return { records: recs, note: hbr.length + ' historic buildings, ' + ihr.length + ' industrial, ' + har.length + ' at risk, ' + dhr.length + ' defence' + (failed.length ? ' · failed: ' + failed.join('; ') : '') };
     }
   };
@@ -421,11 +423,11 @@
       let raw;
       try { raw = await H().request(url, { signal: ctx.signal, timeoutMs: 30000, as: 'text' }); }
       catch (e) {
-        if (e.kind === 'network') throw new H().SourceError('restricted', 'GDELT does not allow direct browser requests (no CORS header). Open the results on GDELT and import them from the News view.');
+        if (e.kind === 'network') throw new (H().SourceError)('restricted', 'GDELT does not allow direct browser requests (no CORS header). Open the results on GDELT and import them from the News view.');
         throw e;
       }
       let j;
-      try { j = JSON.parse(raw); } catch (e) { throw new H().SourceError('parse', 'GDELT: ' + String(raw).slice(0, 140)); }
+      try { j = JSON.parse(raw); } catch (e) { throw new (H().SourceError)('parse', 'GDELT: ' + String(raw).slice(0, 140)); }
       const arts = C.gdelt.toArticles(j.articles || [], a.label, place);
       return { records: [], articles: arts, note: arts.length + ' articles mentioning "' + place + '" with heritage or closure terms' };
     }
