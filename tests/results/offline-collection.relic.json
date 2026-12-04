@@ -2,7 +2,7 @@
  "app": "RELIC",
  "kind": "relic-collection",
  "version": 1,
- "exportedAt": "2026-12-04T13:38:58.393Z",
+ "exportedAt": "2026-12-04T14:05:32.445Z",
  "notice": "Shared from RELIC. Records are as retrieved on the dates shown and may be out of date. Status and history are never permission to visit.",
  "collection": {
   "name": "Synthetic test collection",
@@ -42,7 +42,7 @@
       "url": "https://www.openstreetmap.org/way/2",
       "licence": "ODbL 1.0",
       "attribution": "© OpenStreetMap contributors",
-      "retrievedAt": "2026-12-04T13:38:55.292Z",
+      "retrievedAt": "2026-12-04T14:05:28.938Z",
       "sourceDate": "2023-02-01",
       "details": [
        [
@@ -83,7 +83,7 @@
       "url": "https://example.invalid/nhle/9999001",
       "licence": "OGL v3.0",
       "attribution": "© Historic England 2026. Contains Ordnance Survey data © Crown copyright and database right 2026. Released under OGL.",
-      "retrievedAt": "2026-12-04T13:38:55.299Z",
+      "retrievedAt": "2026-12-04T14:05:28.957Z",
       "sourceDate": "2020-09-13",
       "details": [
        [
@@ -116,7 +116,7 @@
       "url": "https://example.invalid/har/1",
       "licence": "OGL v3.0",
       "attribution": "© Historic England 2026. Heritage at Risk Register. Released under OGL.",
-      "retrievedAt": "2026-12-04T13:38:55.300Z",
+      "retrievedAt": "2026-12-04T14:05:28.969Z",
       "sourceDate": "2026",
       "details": [
        [
@@ -145,7 +145,7 @@
       "url": "https://www.wikidata.org/wiki/Q999000101",
       "licence": "CC0 1.0",
       "attribution": "Wikidata (CC0)",
-      "retrievedAt": "2026-12-04T13:38:55.664Z",
+      "retrievedAt": "2026-12-04T14:05:29.298Z",
       "details": [
        [
         "Classes",
@@ -359,7 +359,7 @@
       "publisher": "synthetic-gazette.invalid",
       "seendate": "20251101T090000Z",
       "sourcecountry": "United Kingdom",
-      "retrievedAt": "2026-12-04T13:38:55.301Z",
+      "retrievedAt": "2026-12-04T14:05:28.960Z",
       "classification": {
        "types": [
         {
@@ -400,7 +400,7 @@
      "infrastructure": false
     }
    },
-   "savedAt": "2026-12-04T13:38:56.139Z",
+   "savedAt": "2026-12-04T14:05:29.876Z",
    "notes": "",
    "tags": []
   }

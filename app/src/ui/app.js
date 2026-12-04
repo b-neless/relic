@@ -194,6 +194,8 @@
       S.job = j; S.entities = j.entities; S.articles = j.articles; S.records = j._records || [];
       A.tabs.upsert();
       A.refresh(true);
+      if (window.innerHeight < 1000 && !j.cancelled) { $('#activity').classList.add('closed'); $('#actHead').setAttribute('aria-expanded', 'false'); } // keep the map and list usable on smaller screens; the summary line stays
+
       const failed = Object.values(j.sources).filter((s) => s.state === 'failed');
       R.ui && R.ui.sound && R.ui.sound('done');
       D().toast(j.entities.length + ' locations from ' + Object.values(j.sources).filter((s) => s.state === 'ok').length + ' sources' + (failed.length ? ' · ' + failed.length + ' source' + (failed.length > 1 ? 's' : '') + ' failed (see Sources)' : '') + (j.cancelled ? ' · cancelled, partial results kept' : ''), failed.length ? 'warn' : '');
