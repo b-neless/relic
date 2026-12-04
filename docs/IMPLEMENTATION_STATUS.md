@@ -37,43 +37,45 @@ Status scale: Missing · Planned · In development · Functional · Tested · Bl
 | 27 | Event timeline with precision kept, type filters | Tested | Dossier History |
 | 28 | MapLibre map: clustering, boundary, scale, compass, attribution, measure | Tested (core) | Live screenshots. Measure built, not tested live |
 | 29 | Styles: Relic Dark, Atlas, Industrial, Minimal | Functional | Relic Dark tested live |
-| 29 | Styles: Topographic, Satellite | Missing | Need licensed providers |
+| 29 | Styles: Topographic, Satellite | Functional, **not verified live** | MapTiler raster tiles with the user's own key (`ui/mapstyles.js`). No key available in testing |
 | 30 | Layer manager (marker classes, boundary) | Functional | Opacity only for the historic layer |
 | 31 | Legend, shape + colour markers, category glyphs, clusters | Tested | |
 | 32 | Filters (category, status, access, evidence, source, designation, period, saved), count, clear, saved sets | Functional | Offline test covers parts |
 | 33 | Location dossiers (overview, history, evidence, visiting, notes) | Tested | |
-| 34 | Research assistant | Missing | Planned |
+| 34 | Research assistant (grounded, cited, fact/inference/unknown separated, refuses evasion) | Tested | `core/assistant.js`, `ui/assistant.js`; 7 unit tests, 2 e2e checks |
+| 34 | Optional local model (Ollama) rephrasing, marked unverified | Functional, tested against a SYNTHETIC mock only | No local model in the test environment. No cloud AI (deliberately) |
 | 35 | Reports: area, building, collection (Markdown, HTML, print/PDF, GeoJSON) | Tested (area MD) | Offline download test |
-| 36 | Area Watch | Missing | |
-| 37 | Discovery feed | Missing | |
+| 36 | Area Watch (follow area, checks only while open, honest diffs, history, pause, frequency) | Tested (logic); Functional (UI) | `core/watch.js` 3 unit tests. The UI was not exercised against live sources over days |
+| 37 | Discovery feed (Updates, Followed areas, Coming up on Home; Home badge) | Functional | `ui/views.js` |
 | 38 | Collections (private; name, description, colour, notes, report) | Tested | Offline and live |
-| 39 | Explorer Journal | Missing | |
-| 40 | Photography tools | In development | Sun, golden and blue hour computed (NOAA). No weather |
-| 41 | Expedition planner | Missing | |
-| 42 | Heritage events | In development | Links to the four official open-days programmes only |
-| 43 | Permission management | In development | Request template only |
+| 39 | Explorer Journal (private media in IndexedDB, EXIF details, GPS warning, GPS-free export, before/after, calendar) | Tested | `ui/explorer.js`, `storage/media.js`; e2e with a SYNTHETIC EXIF/GPS JPEG |
+| 40 | Photography tools | Functional | Sun, golden and blue hour (NOAA); EXIF camera summary; Open-Meteo forecast in Plans (not verified live) |
+| 41 | Expedition planner (authorised destinations only, legs, checklist, export, light) | Tested | `core/explorer.js` 5 unit tests, e2e. OSRM road estimates and Open-Meteo forecasts built but **not verified live** |
+| 42 | Heritage events (user-entered with source/booking links; official programme links) | Tested | e2e. No automatic import of programme listings (terms not reviewed) |
+| 43 | Permission management (status, scope, conditions, dates, attached copy, expiry, plans gated on it) | Tested | unit and e2e |
 | 44 | Safety and jurisdiction information | Functional | Sourced links in Visiting and Sources |
 | 45 | Sensitive-location protection | Tested | `core/safety.js`; unit and live counts |
-| 46–47 | Community, submissions | Missing | |
-| 48 | Library (grid, list, timeline, search, sort, tags, export/import) | Functional | Map and calendar views missing |
+| 46 | Community | **Blocked** | Needs a server, accounts, moderation and hosting authorisation |
+| 47 | Corrections and submissions (local, unverified, evidence rules, history, report-to-source links) | Tested | `core/corrections.js`; unit and e2e. Not shared with anyone (no server) |
+| 48 | Library (grid, list, timeline, map, search, sort, tags, export/import, collection files) | Tested (collection files); Functional (map view) | Map view needs MapLibre, so it is not exercised offline |
 | 49 | Home screen (no invented stats) | Tested | |
 | 50 | Sidebar (collapsible), Ctrl+K palette, last workspace restored | Tested | |
 | 51 | Original identity and logo (3 concepts, chosen mark, PNG and ICO assets) | Functional | `app/assets/`, `docs/logo-concepts.png` |
-| 52 | Map-first workspace, resizable panel, layouts, density | Functional | Multiple research tabs and custom layouts missing |
-| 53 | Restrained animation, reduced motion | Functional | Sound effects missing |
+| 52 | Map-first workspace, resizable panel, layouts, density, research tabs | Tested (tabs) | Saved custom layouts missing |
+| 53 | Restrained animation, reduced motion, optional synthesised sounds with volume | Functional | Sounds not audibly verified (headless) |
 | 54 | Native Windows app (Tauri) | **Missing** | See DEVELOPMENT_HANDOFF.md |
 | 55 | Local-first; offline indicator; cached vs live labelled | Functional | |
-| 56 | Database (SQLite/spatial/FTS) | Missing | localStorage with schema version and backups instead |
+| 56 | Database | Functional (partial) | Windows app: SQLite key-value mirror with backup, restore verified in CI. No R*Tree/FTS5 or normalised tables |
 | 57 | Job tracking (counts, errors, timings, retry, cancel) | Tested | |
-| 58 | Freshness tracking | Functional | Next-refresh scheduling missing |
+| 58 | Freshness tracking | Functional | Re-checks scheduled through Area Watch |
 | 59 | Source register and licensing | Tested | DATA_SOURCE_REGISTER.md, in-app |
 | 60 | Security (CSP, escaping, no remote code, no bypassing) | Functional | SECURITY.md |
 | 61 | Performance (virtualised list, clustering, budgets, diagnostics) | Functional | Overpass is slow (KNOWN_ISSUES) |
 | 62–63 | Installer, custom window controls | Missing | |
-| 64 | Settings (searchable) | Functional | Some sections from the spec not present |
-| 65 | Accessibility | In development | Not tested with a screen reader |
+| 64 | Settings (searchable; general, appearance, maps, research, storage, notifications, privacy, assistant, advanced) | Functional | Missing: interface language (English only), configurable shortcuts, worker limits beyond the parallel-query cap |
+| 65 | Accessibility (keyboard, labels, high contrast, text size, shape+colour, reduced motion, dialogs, focus) | Tested (automated) | axe-core 0 violations and built-in checks 0 issues on 24 views in CI. **Not tested with a screen reader** |
 | 66 | Coverage dashboard with distinct outcomes | Tested | |
-| 67 | Data-quality fixtures (all 14) | Tested | 47/47 unit |
+| 67 | Data-quality fixtures (all 14) | Tested | Part of 65/65 unit |
 | 71 | Mandatory demonstration steps 1–16 | Tested (in browser) | "Launch" is opening the HTML, not an installed app |
 | 72 | Multi-region research testing | Tested | 7 regions, TESTING.md |
 | 73 | Real Windows installed-app testing | **Blocked** | No native build yet |

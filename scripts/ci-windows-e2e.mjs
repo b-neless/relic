@@ -51,7 +51,8 @@ const launch = async () => {
   if (!browser) { facts.diagnostics = diag(); throw new Error('Could not connect to the WebView2 debugging port. ' + facts.diagnostics.slice(0, 400)); }
   let page = null;
   for (let i = 0; i < 30 && !page; i++) { page = browser.contexts().flatMap((c) => c.pages()).find((p) => /index\.html|tauri\.localhost|^tauri:/.test(p.url()) || p.url().length > 0); if (!page) await sleep(500); }
-  await waitForIn(page)(() => window.RELIC && window.RELIC.app && document.querySelector('#view-home .hero'), null, { timeout: 30000 });
+  await waitForIn(page)(() => window.RELIC && window.RELIC.app && window.RELIC.app.state && document.querySelector('.rail .nav'), null, { timeout: 45000 });
+  await sleep(1500); // let the restored workspace render
   return { child, browser, page };
 };
 const quit = async (s) => { try { await s.browser.close(); } catch (e) { /* ignore */ } try { process.kill(s.child.pid); } catch (e) { /* ignore */ } await killWebViews(); };
@@ -68,6 +69,8 @@ try {
   await p.screenshot({ path: 'ci-app-01-home.png' });
 
   // One live search through the native HTTP client.
+  // A 1-mile radius keeps the load on Overpass and the other public services light.
+  await p.evaluate(() => { window.RELIC.app.state.radius = 1; window.RELIC.app.renderTopbar(); });
   await p.fill('#q', 'Kidderminster');
   await p.press('#q', 'Enter');
   await waitForIn(p)(() => document.querySelector('.cand') || (window.RELIC.app.state.running || window.RELIC.app.state.job), null, { timeout: 60000 });

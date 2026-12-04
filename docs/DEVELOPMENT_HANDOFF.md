@@ -1,25 +1,37 @@
 # Development handoff
 
-## Where things stand (end of batch 1, 4 Dec 2026)
+## Where things stand (end of batch 2, 4 Dec 2026)
 
-A working, live-tested research application runs from `dist/RELIC.html` in Chrome or Edge. It covers the mandatory demonstration flow (spec §71) end to end with real data from all four UK nations. The native Windows build, database, installer and most explorer tools are not built yet. See IMPLEMENTATION_STATUS.md and KNOWN_ISSUES.md.
+- **Windows desktop app (Tauri v2):** built, installed, launched and uninstalled on GitHub's Windows Server 2025 runners on every push. CI also drives the installed app through a separate test build (details below). Results are on the `ci-results` branch.
+- **Browser build** (`dist/RELIC.html`): unit, offline UI and accessibility tests run on Linux CI. Results are on `ci-results-web`.
+- **Explorer tools, Area Watch, the research assistant, corrections, research tabs, collection files and the settings sections** are built and tested (see IMPLEMENTATION_STATUS.md). Community is blocked because it needs a server.
 
-## Exact next implementation tasks
+## How the Windows build works
 
-1. **Tauri v2 shell** (needs a Windows machine or CI with Rust, MSVC and WebView2):
-   - `cargo create-tauri-app`, set `frontendDist` to `../app`, and copy MapLibre 4.7.1 (`maplibre-gl.js`/`.css`) into `app/vendor/` with SRI, replacing the jsDelivr tags.
-   - Add a Rust command `http_get(url, opts)` / `http_post` using `reqwest`, with an allow-list identical to the CSP `connect-src`. Change `connectors/http.js` to use `window.__TAURI__` when present. This removes the browser CORS limit (GDELT).
-   - Custom title bar (`decorations: false` plus a drag region and window-control buttons), keeping snap layouts.
-   - Keys in Windows Credential Manager (`keyring` crate).
-   - NSIS installer with logo assets (`app/assets/icons/relic.ico`, PNG sizes), repair/upgrade/uninstall, and a "keep my data" option.
-2. **SQLite store** (`rusqlite` + R*Tree + FTS5): migrate `relic.v1` localStorage data on first run (backup first). Persist raw SourceRecords per job so manual merge/split applies without rescanning.
-3. **Calibration set** for evidence labels (EVIDENCE_MODEL.md).
-4. **planning.data.gov.uk:** re-test, and move to LPA-scoped queries.
-5. **Overpass resilience:** regional extracts or a second instance, plus category-split queries.
+- `scripts/build.mjs` → `dist/RELIC.html`. Then `scripts/build-desktop.mjs <maplibre dist>` → `desktop-dist/index.html` with MapLibre vendored and the desktop CSP.
+- `src-tauri/`:
+  - `http.rs`: allow-listed `reqwest` client.
+  - `store.rs`: SQLite key-value mirror, `VACUUM INTO` backups and `app_info`.
+  - `lib.rs`: Credential Manager secrets, `save_export` to Downloads\RELIC, the tray, window clamping, the window-state and opener plugins.
+- The workflow `.github/workflows/windows-desktop.yml`:
+  1. Builds the release installer, keeps it aside, and smoke-tests it: silent install, two launches, screenshots, SQLite present, uninstall.
+  2. Builds a **CI test build** with `src-tauri/tauri.ci-debug.conf.json`. Its only difference is a WebView2 remote-debugging port, which Tauri would otherwise override.
+  3. Installs the test build and runs `scripts/ci-windows-e2e.mjs` over CDP: one live search through the native client, save, wipe the webview storage, relaunch and restore from SQLite, a Credential Manager round trip, and an export to Downloads\RELIC. Then it uninstalls.
+  4. Publishes a pre-release only when run manually with `release: true`. **Only the release installer is ever uploaded or published.**
+
+## Exact next tasks
+
+1. **Run the release on the owner's PC** (needs the owner to download and run the installer; SmartScreen will warn because it is unsigned).
+2. **Live checks needing a key or a person:** MapTiler (Time Machine, Satellite, Topographic), Open-Meteo and OSRM in Plans, an NVDA or Narrator pass.
+3. **Normalised SQLite schema** with R*Tree and FTS5, keeping raw records per job (see ROADMAP).
+4. **planning.data.gov.uk:** re-test and move to LPA-scoped queries.
+5. **Calibration set** for the evidence labels.
+6. **Code signing** if a certificate becomes available.
 
 ## Conventions
 
-- `core/` is pure and tested. Any change to meaning (status, access, safety) needs a test.
+- `core/` is pure and tested. Any change to meaning (status, access, safety, authorisation, diffs, assistant answers) needs a test.
 - Connectors declare licence, attribution, limits, caching and coverage, and throw `SourceError` with a kind.
-- Never fabricate data or progress. Synthetic fixtures live only in `tests/` and are labelled.
+- Never fabricate data or progress. Synthetic fixtures live only in `tests/` and are labelled SYNTHETIC.
+- Tests must keep RELIC's CSP on: poll with `page.evaluate`, never `waitForFunction`.
 - RELIC is independent of the owner's Waver project.
