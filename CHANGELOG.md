@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.2.0 (4 December 2026): Desktop app and explorer tools, batch 2
+
+### Added
+- **Windows desktop app (Tauri v2)** with an NSIS installer (per-user):
+  - native, allow-listed HTTP client with an identifying User-Agent
+  - SQLite mirror of all data, restored on launch, with on-demand backup
+  - API keys in Windows Credential Manager
+  - custom title bar, tray menu, remembered window size and position, window clamped to small screens
+  - bundled MapLibre (no CDN), stricter desktop CSP
+  - exports and reports saved to Downloads\RELIC
+- **CI on real Windows** (GitHub Actions): build, silent install, first and second launch, an in-app test over WebView2 CDP (live search through the native client, SQLite restore, Credential Manager, exports), and uninstall. Evidence goes to the `ci-results` branch.
+- **Explorer workspace:**
+  - Journal with private photo and video storage, EXIF camera details, GPS warnings, GPS-free exports, and before/after comparison
+  - Permission records with scope, conditions, dates, attached copy and expiry
+  - Plans limited to authorised destinations (evidenced public access, current permission, or a recorded open day), with straight-line legs, optional OSRM road estimates, sun times, optional Open-Meteo forecast, checklist and export
+  - Events entered by you, with official open-day programme links
+  - Calendar
+- **Area Watch:** follow an area; re-checks run only while RELIC is open; honest differences; Updates, Followed areas and Coming up on Home; badge on Home.
+- **Ask RELIC:** grounded research assistant with numbered citations, facts, inference and unknowns kept apart, and refusal of evasion advice. Optional local model (Ollama) rephrasing, marked unverified.
+- **Corrections:** local, unverified, evidence-required, with history and links to report to each source's maintainer.
+- **Research tabs**, per-stage timings, Satellite and Topographic styles via your MapTiler key, library map view, and collection sharing by file.
+- **Settings:** startup view, date format, accent colour, high-contrast theme, marker size, clustering, local-only mode, notifications, sounds, assistant, per-provider daily caps, parallel-query limit, storage locations and quota, database backup, diagnostics, research history.
+- **Accessibility audit** (axe-core plus built-in checks in three themes) in CI. Fixed the issues it found.
+- Linux CI for unit, offline end-to-end and accessibility tests (`ci-results-web` branch).
+
+### Fixed
+- Windows paths in build scripts.
+- Light-theme text contrast; unlabelled settings selects; map-message colours in the light theme.
+- Workspace layout when the cached-results banner or the tab bar is shown.
+- The tests no longer need `unsafe-eval`, so they run with RELIC's real CSP.
+
 ## 0.1.0 (4 December 2026): Foundation, batch 1
 
 ### Added

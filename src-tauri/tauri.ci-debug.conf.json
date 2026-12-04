@@ -1,0 +1,19 @@
+{
+  "productName": "RELIC",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "RELIC",
+        "width": 1440,
+        "height": 920,
+        "minWidth": 960,
+        "minHeight": 620,
+        "decorations": false,
+        "center": true,
+        "resizable": true,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9333 --remote-allow-origins=*"
+      }
+    ]
+  }
+}

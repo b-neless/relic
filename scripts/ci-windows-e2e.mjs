@@ -1,5 +1,6 @@
 /* In-app test of the INSTALLED Windows desktop build (GitHub windows-latest runner).
-   Launches relic.exe with WebView2's remote debugging port, connects with playwright-core over CDP,
+   Launches the CI test build of relic.exe (identical to the release except that tauri.ci-debug.conf.json opens a
+   WebView2 debugging port; it is never published), connects with playwright-core over CDP,
    and checks the native paths that the browser build cannot exercise:
      - desktop bridge active, MapLibre loaded from the bundled copy (no CDN),
      - one LIVE search through the native Rust HTTP client (real public sources, light use),
@@ -42,15 +43,9 @@ const diag = () => {
   const r = spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Select-Object -First 3 -ExpandProperty CommandLine; Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -eq " + PORT + " | Format-Table -AutoSize | Out-String"], { encoding: 'utf8' });
   return (r.stdout || '').replace(/\s+/g, ' ').slice(0, 1500);
 };
-/* CI only: WebView2's per-app policy key, in addition to the environment variable. Removed at the end. */
-const POLICY = 'HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
-const setPolicy = (on) => on
-  ? spawnSync('reg', ['add', POLICY, '/v', 'relic.exe', '/t', 'REG_SZ', '/d', '--remote-debugging-port=' + PORT, '/f'], { encoding: 'utf8' })
-  : spawnSync('reg', ['delete', POLICY, '/v', 'relic.exe', '/f'], { encoding: 'utf8' });
 const launch = async () => {
   await killWebViews();
-  setPolicy(true);
-  const child = spawn(exe, [], { env: Object.assign({}, process.env, { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + PORT + ' --remote-allow-origins=*' }), stdio: 'ignore', detached: false });
+  const child = spawn(exe, [], { stdio: 'ignore', detached: false }); // the CI test build opens the debugging port itself (src-tauri/tauri.ci-debug.conf.json)
   let browser = null;
   for (let i = 0; i < 60 && !browser; i++) { await sleep(1000); try { browser = await chromium.connectOverCDP('http://127.0.0.1:' + PORT); } catch (e) { /* not ready */ } }
   if (!browser) { facts.diagnostics = diag(); throw new Error('Could not connect to the WebView2 debugging port. ' + facts.diagnostics.slice(0, 400)); }
@@ -127,7 +122,6 @@ try {
   try { if (s) await s.page.screenshot({ path: 'ci-app-failure.png' }); } catch (x) { /* ignore */ }
 } finally {
   if (s) await quit(s);
-  setPolicy(false);
 }
 const pass = results.filter((r) => r[0] === 'PASS').length;
 const txt = results.map((r) => r.join(' | ')).join('\n') + '\n\n' + pass + '/' + results.length + ' passed · ' + new Date().toISOString() + ' · installed Windows app, live sources for one search';

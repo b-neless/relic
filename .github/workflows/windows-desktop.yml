@@ -59,21 +59,35 @@ jobs:
         shell: bash
         run: npx --yes @tauri-apps/cli@2 build --ci 2>&1 | tee ci-build.txt
 
+      - name: Keep the release installer aside
+        shell: bash
+        run: |
+          mkdir -p release-installer
+          cp src-tauri/target/release/bundle/nsis/*.exe release-installer/
+
+      - name: Release installer - install, launch twice, screenshot, uninstall
+        shell: pwsh
+        run: ./scripts/ci-windows-smoke.ps1 -Installer (Get-ChildItem release-installer/*.exe | Select-Object -First 1).FullName
+
+      - name: CI test build (same app plus a WebView2 debugging port; never published)
+        shell: bash
+        run: npx --yes @tauri-apps/cli@2 build --ci --config src-tauri/tauri.ci-debug.conf.json 2>&1 | tail -n 40
+
       - name: Test tools (playwright-core, used only to drive the installed app over CDP)
         shell: bash
         run: npm i --prefix ci-tools --no-audit --no-fund playwright-core@1.49.1
 
-      - name: Install, launch, in-app test, uninstall
+      - name: CI test build - install, in-app test (live search, SQLite restore, Credential Manager, exports), uninstall
         shell: pwsh
         env:
           RELIC_E2E_TOOLS: ${{ github.workspace }}\ci-tools
-        run: ./scripts/ci-windows-smoke.ps1
+        run: ./scripts/ci-windows-smoke.ps1 -InApp -Installer (Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: RELIC-windows-installer
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: release-installer/*.exe
 
       - name: Publish pre-release with installer
         if: github.event_name == 'workflow_dispatch' && inputs.release
@@ -85,7 +99,7 @@ jobs:
           body: |
             Automated Windows build from ${{ github.sha }}. Unsigned: Windows SmartScreen will warn before installing.
             Installed-app smoke test results: see the `ci-results` branch (ci-windows/).
-          files: src-tauri/target/release/bundle/nsis/*.exe
+          files: release-installer/*.exe
 
       - name: Push test evidence to ci-results branch
         if: always()
@@ -93,7 +107,7 @@ jobs:
         run: |
           mkdir -p evidence/ci-windows
           cp -f ci-unit.txt ci-build.txt evidence/ci-windows/ 2>/dev/null || true
-          cp -f ci-smoke.txt ci-e2e.txt ci-e2e.json ci-*.png evidence/ci-windows/ 2>/dev/null || true
+          cp -f ci-smoke.txt ci-inapp.txt ci-e2e.txt ci-e2e.json ci-*.png evidence/ci-windows/ 2>/dev/null || true
           tail -c 60000 evidence/ci-windows/ci-build.txt > evidence/ci-windows/ci-build-tail.txt 2>/dev/null || true
           rm -f evidence/ci-windows/ci-build.txt
           echo "run ${{ github.run_number }} · commit ${{ github.sha }} · $(date -u +%FT%TZ)" > evidence/ci-windows/RUN.txt

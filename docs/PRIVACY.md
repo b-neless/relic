@@ -1,12 +1,15 @@
 # Privacy
 
-- **No account, no analytics, no telemetry.** RELIC has no server. Everything you save stays in your browser's local storage on your device unless you export it.
-- **Searches go directly from your computer to each public source** (listed in the Source register). Those providers see your IP address and the area you searched, as with visiting their websites. Nothing is sent to RELIC's authors.
-- **Private homes are never listed as vacant.** Any OpenStreetMap feature mapped as a dwelling with a disused or abandoned tag is withheld, and derelict dwellings in the NI Historic Buildings Record are withheld too. Withheld counts are shown by reason, never the records themselves.
+- **No account, no analytics, no telemetry.** RELIC has no server. Everything you save stays on your device unless you export it. In the browser build that is the browser's local storage and IndexedDB for the page. In the Windows app it is a SQLite database and the app's WebView storage under your Windows profile (Settings → Storage shows the paths).
+- **Searches go directly from your computer to each public source** (listed in the Source register). Those providers see your IP address and the area you searched, as when you visit their websites. Nothing is sent to RELIC's authors. **Local-only mode** (Settings → Privacy and network) stops RELIC contacting any online source.
+- **Private homes are never listed as vacant.** Any OpenStreetMap feature mapped as a dwelling with a disused or abandoned tag is withheld. Derelict dwellings in the NI Historic Buildings Record are withheld too. Withheld counts are shown by reason, never the records themselves. The same rules run again on any imported collection file.
 - **Closed everyday businesses** (newsagents, cafés, salons, offices) are skipped. They are not heritage, and their names are often people's names.
-- **No owner information.** RELIC does not read Wikidata "owned by" (P127), which can name private individuals, and never looks up private contact details. The permission-request template is for you to send yourself through an owner's or operator's public channel.
-- **Hazardous underground features** are generalised to about 1 km, and their source links are withheld in the app and in every export.
-- **Collections are private by default**, and there is no sharing or publishing function in this build.
-- **Exports:** GeoJSON and report exports carry a research-only notice and source attribution. Exported photographs are not included (only links to the Commons file pages).
-- **Clearing data:** Settings → Clear all data removes everything. A backup copy is kept locally in case of a mistake, and can be removed by clearing site data in your browser.
-- **Photo GPS metadata stripping** (spec §39) is not applicable yet: the Journal is not built.
+- **No owner information.** RELIC does not read Wikidata "owned by" (P127), which can name private individuals, and never looks up private contact details. The permission-request template is for you to send yourself through an owner's or operator's public channel. The permission tracker advises against storing private individuals' details.
+- **Hazardous underground features** are generalised to about 1 km. Their source links are withheld in the app and in every export, and RELIC never plans visits to them.
+- **Journal photographs** stay in the app's private storage on this device. RELIC reads their EXIF data to show camera settings and to warn you when a photo contains GPS coordinates. **Exports re-encode each photo, so the exported copy carries no EXIF or GPS data.** Videos are never included in exports, because RELIC cannot remove their location metadata.
+- **Collections are private.** "Share as file" writes a file you send yourself. Your private notes and tags are left out unless you tick the box to include them. RELIC never uploads anything.
+- **Corrections you record** stay on this device, are labelled as your unverified submissions, and never change RELIC's assessments. To correct a record for everyone, use the "Report to the source" links.
+- **Area Watch** re-runs searches for areas you follow only while RELIC is open. Nothing runs in the background when it is closed.
+- **Research assistant:** answers are built on your device from the retrieved records. No cloud AI is used. If you turn on the optional local model, the cited notes for your question go only to Ollama at `127.0.0.1:11434` on your own computer.
+- **API keys:** the Windows app stores your MapTiler key in Windows Credential Manager. The browser build keeps it in this browser's local storage.
+- **Clearing data:** Settings → Clear all data removes saved research. A backup copy is kept locally in case of a mistake. Journal files are removed when you delete their entries. Research history can be cleared separately.

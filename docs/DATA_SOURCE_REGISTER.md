@@ -1,6 +1,6 @@
 # Data source register
 
-The register also appears inside the app (Sources → Source register), generated from the connector definitions in `app/src/connectors/sources.js`. "Live status" is from the live tests on 4 December 2026 (see TESTING.md).
+The register also appears inside the app (Sources → Source register), generated from the connector definitions in `app/src/connectors/sources.js`. "Live status" is from the live tests on 4 December 2026 (see TESTING.md). In the Windows app, all of these requests are made by the native client (`src-tauri/src/http.rs`) with an identifying User-Agent and the same host allow-list.
 
 | Source | Coverage | Endpoint used | Licence / attribution | Limits RELIC applies | Live status |
 |---|---|---|---|---|---|
@@ -19,6 +19,10 @@ The register also appears inside the app (Sources → Source register), generate
 | Wikipedia REST | summaries | `en.wikipedia.org/api/rest_v1/page/summary` | CC BY-SA 4.0 | On dossier open | See TESTING.md |
 | OpenFreeMap | base map | `tiles.openfreemap.org/planet` | © OpenMapTiles · © OSM contributors | Normal map use | Working |
 | NLS historic maps via MapTiler | Great Britain | `api.maptiler.com/tiles/{layer}` | CC BY (NLS) via MapTiler; user's own key | Free non-commercial tier ≤ 100k tiles/month | Needs a user key; not tested live |
+| MapTiler Satellite and Topographic (map styles) | UK | `api.maptiler.com/maps/{satellite,topo-v2}/256/{z}/{x}/{y}` | © MapTiler © OpenStreetMap contributors; user's own key | Normal map use on the user's MapTiler plan | Needs a user key; not tested live |
+| Open-Meteo forecast (Plans) | UK | `api.open-meteo.com/v1/forecast` (daily) | CC BY 4.0 · Open-Meteo; free for non-commercial use | On request only, ≤ 16 days ahead, labelled as a forecast with fetch time | Built; exercised only with a synthetic route in tests |
+| OSRM public demo server (Plans) | UK | `router.project-osrm.org/route/v1/driving` | OSRM · OpenStreetMap data (ODbL) | On request only, one call per plan, labelled as an estimate that ignores traffic | Built; not tested live |
+| Ollama on this computer (optional) | n/a | `http://127.0.0.1:11434/api/chat` | User's own local model | Only when turned on; only the cited notes are sent | Built; tested only against a synthetic mock |
 
 ## Not integrated (linked manually in the app instead)
 
