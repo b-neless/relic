@@ -22,6 +22,18 @@ const results = [];
 const facts = {};
 const check = (name, ok, extra) => { results.push([ok ? 'PASS' : 'FAIL', name, extra == null ? '' : String(extra)]); console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? '  [' + extra + ']' : '')); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Poll with page.evaluate: page.waitForFunction needs 'unsafe-eval', which RELIC's CSP rightly forbids. */
+const waitForIn = (pg) => async (fn, arg, opts) => {
+  const timeout = (opts && opts.timeout) || 30000, t0 = Date.now();
+  for (;;) {
+    let ok = false;
+    try { ok = await pg.evaluate(fn, arg); } catch (e) { /* page navigating */ }
+    if (ok) return ok;
+    if (Date.now() - t0 > timeout) throw new Error('Timed out waiting for: ' + String(fn).slice(0, 120));
+    await new Promise((r) => setTimeout(r, 100));
+  }
+};
+
 
 /* A WebView2 browser process left over from an earlier launch would be reused without the
    debugging flag, so make sure none is running before each launch. */
@@ -44,7 +56,7 @@ const launch = async () => {
   if (!browser) { facts.diagnostics = diag(); throw new Error('Could not connect to the WebView2 debugging port. ' + facts.diagnostics.slice(0, 400)); }
   let page = null;
   for (let i = 0; i < 30 && !page; i++) { page = browser.contexts().flatMap((c) => c.pages()).find((p) => /index\.html|tauri\.localhost|^tauri:/.test(p.url()) || p.url().length > 0); if (!page) await sleep(500); }
-  await page.waitForFunction(() => window.RELIC && window.RELIC.app && document.querySelector('#view-home .hero'), null, { timeout: 30000 });
+  await waitForIn(page)(() => window.RELIC && window.RELIC.app && document.querySelector('#view-home .hero'), null, { timeout: 30000 });
   return { child, browser, page };
 };
 const quit = async (s) => { try { await s.browser.close(); } catch (e) { /* ignore */ } try { process.kill(s.child.pid); } catch (e) { /* ignore */ } await killWebViews(); };
@@ -63,9 +75,9 @@ try {
   // One live search through the native HTTP client.
   await p.fill('#q', 'Kidderminster');
   await p.press('#q', 'Enter');
-  await p.waitForFunction(() => document.querySelector('.cand') || (window.RELIC.app.state.running || window.RELIC.app.state.job), null, { timeout: 60000 });
+  await waitForIn(p)(() => document.querySelector('.cand') || (window.RELIC.app.state.running || window.RELIC.app.state.job), null, { timeout: 60000 });
   if (await p.locator('.cand').count()) await p.locator('.cand').first().click();
-  await p.waitForFunction(() => window.RELIC.app.state.job && window.RELIC.app.state.job.finishedAt, null, { timeout: 240000 });
+  await waitForIn(p)(() => window.RELIC.app.state.job && window.RELIC.app.state.job.finishedAt, null, { timeout: 240000 });
   const job = await p.evaluate(() => { const j = window.RELIC.app.state.job; return { n: j.entities.length, sources: Object.fromEntries(Object.entries(j.sources).map(([k, v]) => [k, v.state + (v.count != null ? ':' + v.count : '') + (v.error ? ' (' + String(v.error).slice(0, 80) + ')' : '')])), area: j.area.description }; });
   facts.liveSearch = job;
   const okCount = Object.values(job.sources).filter((v) => /^(ok|zero)/.test(v)).length;

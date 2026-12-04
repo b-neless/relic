@@ -21,6 +21,18 @@ const browser = await pw.chromium.launch({ executablePath: chrome, args: ['--no-
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await routeSynthetic(ctx);
 const page = await ctx.newPage();
+/* Poll with page.evaluate: page.waitForFunction needs 'unsafe-eval', which RELIC's CSP rightly forbids. */
+const waitForIn = (pg) => async (fn, arg, opts) => {
+  const timeout = (opts && opts.timeout) || 30000, t0 = Date.now();
+  for (;;) {
+    let ok = false;
+    try { ok = await pg.evaluate(fn, arg); } catch (e) { /* page navigating */ }
+    if (ok) return ok;
+    if (Date.now() - t0 > timeout) throw new Error('Timed out waiting for: ' + String(fn).slice(0, 120));
+    await new Promise((r) => setTimeout(r, 100));
+  }
+};
+const waitFor = waitForIn(page);
 await page.goto('file://' + path.join(root, 'dist', 'RELIC.html'));
 await page.waitForSelector('#view-home .hero');
 
@@ -81,7 +93,7 @@ for (const theme of ['dark', 'light', 'contrast']) {
 await page.evaluate(() => { window.RELIC.store.setting('theme', 'dark'); window.RELIC.app.applyAppearance(); });
 await page.fill('#q', 'Synthetown'); await page.press('#q', 'Enter');
 await page.waitForSelector('.cand'); await page.locator('.cand').first().click();
-await page.waitForFunction(() => window.RELIC.app.state.job && window.RELIC.app.state.job.finishedAt, null, { timeout: 30000 });
+await waitFor(() => window.RELIC.app.state.job && window.RELIC.app.state.job.finishedAt, null, { timeout: 30000 });
 await page.waitForTimeout(400); // let button colour transitions finish
 await scan('dark · discover results');
 await page.locator('.row').first().click(); await page.waitForSelector('.dossier');

@@ -23,6 +23,18 @@ const check = (name, ok, extra) => { results.push([ok ? 'PASS' : 'FAIL', name, e
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const page = await ctx.newPage();
+/* Poll with page.evaluate: page.waitForFunction needs 'unsafe-eval', which RELIC's CSP rightly forbids. */
+const waitForIn = (pg) => async (fn, arg, opts) => {
+  const timeout = (opts && opts.timeout) || 30000, t0 = Date.now();
+  for (;;) {
+    let ok = false;
+    try { ok = await pg.evaluate(fn, arg); } catch (e) { /* page navigating */ }
+    if (ok) return ok;
+    if (Date.now() - t0 > timeout) throw new Error('Timed out waiting for: ' + String(fn).slice(0, 120));
+    await new Promise((r) => setTimeout(r, 100));
+  }
+};
+const waitFor = waitForIn(page);
 const consoleErrors = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) consoleErrors.push(m.text()); });
 page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
@@ -55,7 +67,7 @@ await page.waitForSelector('.cand');
 check('Ambiguous place name shows a choice (2 candidates)', (await page.locator('.cand').count()) === 2);
 await page.screenshot({ path: path.join(out, 'offline-02-ambiguous.png') });
 await page.locator('.cand').first().click();
-await page.waitForFunction(() => window.RELIC.app.state.job && window.RELIC.app.state.job.finishedAt, null, { timeout: 30000 });
+await waitFor(() => window.RELIC.app.state.job && window.RELIC.app.state.job.finishedAt, null, { timeout: 30000 });
 const st = await page.evaluate(() => { const S = window.RELIC.app.state; return { n: S.entities.length, names: S.entities.map((e) => e.name), sources: Object.fromEntries(Object.entries(S.job.sources).map(([k, v]) => [k, v.state])), withheld: S.job.withheld, gen: S.job.generalised, stages: Object.values(S.job.stages).map((s) => s.state) }; });
 check('Pipeline completed every stage', st.stages.every((s) => /done|skipped/.test(s)), st.stages.join(','));
 check('Private house withheld', st.withheld['Private residential property'] === 1, JSON.stringify(st.withheld));
@@ -165,7 +177,7 @@ await page.fill('#q', 'Synthetown');
 await page.press('#q', 'Enter');
 await page.waitForSelector('.cand');
 await page.locator('.cand').nth(1).click();
-await page.waitForFunction(() => { const S = window.RELIC.app.state; return !S.running && S.job && S.job.area.label && S.tabs.length === 2 && !S.tabs[1].blank; }, null, { timeout: 30000 });
+await waitFor(() => { const S = window.RELIC.app.state; return !S.running && S.job && S.job.area.label && S.tabs.length === 2 && !S.tabs[1].blank; }, null, { timeout: 30000 });
 await page.screenshot({ path: path.join(out, 'offline-12-tabs.png') });
 const t2 = await page.evaluate(() => window.RELIC.app.state.job.area.center.lon);
 await page.locator('#rtabs [role="tab"]').first().click();
@@ -183,7 +195,7 @@ const cTxt = fs.readFileSync(cPath, 'utf8');
 check('Collection file written without private notes by default', /"kind": "relic-collection"/.test(cTxt) && /Carpet Works/.test(cTxt), cTxt.length + ' bytes');
 await page.click('#colBack');
 await page.setInputFiles('#colImport', cPath);
-await page.waitForFunction(() => Object.keys(window.RELIC.store.data().collections).length === 2);
+await waitFor(() => Object.keys(window.RELIC.store.data().collections).length === 2);
 const imp = await page.evaluate(() => { const d = window.RELIC.store.data(); return { cols: Object.keys(d.collections).length, saved: Object.keys(d.library).length }; });
 check('Imported collection added without duplicating saved places', imp.cols === 2 && imp.saved === 1, JSON.stringify(imp));
 await page.click('#colBack').catch(() => {});
@@ -221,7 +233,7 @@ check('With written permission the cinema can be planned', opts.some((t) => /Reg
 await page.selectOption('#addsel', ids.museum);
 await page.waitForSelector('.stops li');
 await page.selectOption('#addsel', ids.regal);
-await page.waitForFunction(() => document.querySelectorAll('.stops li').length === 2);
+await waitFor(() => document.querySelectorAll('.stops li').length === 2);
 const planTxt = await page.textContent('#planbody');
 check('Plan shows access basis and straight-line leg', /Written permission/.test(planTxt) && /straight line/.test(planTxt), planTxt.slice(0, 200));
 await page.screenshot({ path: path.join(out, 'offline-09-plan.png') });
