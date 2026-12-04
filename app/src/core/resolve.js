@@ -91,6 +91,8 @@
         const b = recs[j];
         if (splits.has(b.id) || b.kind === 'land-parcel') continue;
         if (a.nameIsDescriptive || b.nameIsDescriptive || !a.name || !b.name) continue;
+        // A linear feature (old railway) and a structure can share a name and sit side by side (the 1879 Tay Bridge piers beside today's bridge, seen live): never merge them by name.
+        if ((a.kind === 'linear') !== (b.kind === 'linear')) continue;
         const d = G().distM(a, b);
         const sim = X.nameSim(a.name, b.name);
         const sameSource = a.source === b.source;

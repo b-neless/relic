@@ -381,7 +381,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   </div>
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0'; RELIC.BUILD = '2026-12-04T12:36:23.543Z';</script>
+<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0'; RELIC.BUILD = '2026-12-04T12:42:38.662Z';</script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>/* src/core/util.js */
 /* RELIC core utilities. Classic script: attaches to globalThis.RELIC so it runs
@@ -606,15 +606,16 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   /* Rough national extents, used only to decide which national registers are
      worth querying for an area. Registers outside their nation return nothing,
      so a generous box costs little and never hides a result. */
+  // Scotland is two boxes so it does not swallow Northern Ireland's north coast (a Derry search queried HES live).
   G.NATION_BOXES = {
-    'England': [-6.45, 49.85, 1.80, 55.82],
-    'Scotland': [-8.70, 54.60, -0.70, 60.90],
-    'Wales': [-5.45, 51.35, -2.65, 53.45],
-    'Northern Ireland': [-8.20, 54.00, -5.40, 55.35]
+    'England': [[-6.45, 49.85, 1.80, 55.82]],
+    'Scotland': [[-5.45, 54.60, -0.70, 60.90], [-8.70, 55.28, -5.45, 60.90]],
+    'Wales': [[-5.45, 51.35, -2.65, 53.45]],
+    'Northern Ireland': [[-8.20, 54.00, -5.40, 55.35]]
   };
   G.bboxIntersects = (a, b) => !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
-  G.nationsForBbox = (b) => Object.keys(G.NATION_BOXES).filter((n) => G.bboxIntersects(b, G.NATION_BOXES[n]));
-  G.inUK = (lat, lon) => Object.values(G.NATION_BOXES).some((x) => lon >= x[0] && lon <= x[2] && lat >= x[1] && lat <= x[3]);
+  G.nationsForBbox = (b) => Object.keys(G.NATION_BOXES).filter((n) => G.NATION_BOXES[n].some((x) => G.bboxIntersects(b, x)));
+  G.inUK = (lat, lon) => Object.values(G.NATION_BOXES).some((boxes) => boxes.some((x) => lon >= x[0] && lon <= x[2] && lat >= x[1] && lat <= x[3]));
 
   R.geo = G;
 })(globalThis.RELIC = globalThis.RELIC || {});
@@ -1278,6 +1279,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
         const b = recs[j];
         if (splits.has(b.id) || b.kind === 'land-parcel') continue;
         if (a.nameIsDescriptive || b.nameIsDescriptive || !a.name || !b.name) continue;
+        // A linear feature (old railway) and a structure can share a name and sit side by side (the 1879 Tay Bridge piers beside today's bridge, seen live): never merge them by name.
+        if ((a.kind === 'linear') !== (b.kind === 'linear')) continue;
         const d = G().distM(a, b);
         const sim = X.nameSim(a.name, b.name);
         const sameSource = a.source === b.source;
@@ -2295,8 +2298,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
         const cur = p.CurrentUse || '', former = p.FormerUse || '';
         const dwelling = DWELLING_USE.test(cur) || (!cur && DWELLING_USE.test(former));
         const claims = [];
+        if (/vacant|unused|disused/i.test(cur) && !yes(p.Derelict)) claims.push({ kind: 'status', value: 'reported-disused', subject: 'structure', date: null, text: 'Current use recorded as "' + cur + '" in the NI Historic Buildings Record (survey date not given).' });
         if (yes(p.Derelict)) claims.push({ kind: 'status', value: 'reported-derelict', subject: 'structure', date: null, text: 'Recorded as derelict in the NI Historic Buildings Record (survey date not given).' });
-        if (cur && former && cur.toLowerCase() !== former.toLowerCase() && !yes(p.Derelict)) claims.push({ kind: 'status', value: 'repurposed', subject: 'structure', date: null, text: 'Former use "' + former + '", current use "' + cur + '" (NI Historic Buildings Record).' });
+        const words = (x) => new Set(x.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3));
+        const overlap = [...words(cur)].some((w) => words(former).has(w));
+        if (cur && former && !overlap && !/vacant|unused|derelict|disused/i.test(cur) && !yes(p.Derelict)) claims.push({ kind: 'status', value: 'repurposed', subject: 'structure', date: null, text: 'Former use "' + former + '", current use "' + cur + '" (NI Historic Buildings Record).' });
         recs.push(base({
           id: 'ni:' + p.HB_ref, source: 'hed', sourceName: 'NI Historic Buildings Record', sourceType: 'official-register',
           name, lat: pt[1], lon: pt[0], categories: U().uniq(T().fromText(name, true).concat(T().fromText(cur + ' ' + former, true))), ids: { ni: p.HB_ref },
@@ -2357,15 +2363,20 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     licence: 'GDELT metadata free to use with attribution; articles remain the publishers\' copyright', attribution: 'News discovery by the GDELT Project', rateLimit: 'One request per scan, ≥5 s apart', caching: 'Session cache; RELIC stores headline, link and date only', refresh: 'Every 15 minutes', format: 'JSON',
     applies: (a) => a.newsName ? { ok: true } : { ok: false, state: 'not-applicable', reason: 'No place name for this area (map view or drawn area)' },
     run: async (a, ctx) => {
-      const place = String(a.newsName).replace(/["()]/g, '').trim();
+      // "Derry/Londonderry" broke GDELT's parser live ("query was too short or too long"): use the first name form.
+      const place = String(a.newsName).split('/')[0].replace(/["()]/g, '').trim();
       const query = '"' + place + '" (closed OR closure OR closes OR demolition OR demolished OR derelict OR abandoned OR restoration OR restored OR reopen OR reopens OR "planning application" OR "listed building" OR heritage OR conversion OR converted) sourcecountry:UK';
       const url = 'https://api.gdeltproject.org/api/v2/doc/doc?' + H().qs({ query, mode: 'ArtList', maxrecords: 100, format: 'json', sort: 'DateDesc' });
       C.gdelt.lastQuery = query;
       let raw;
-      try { raw = await H().request(url, { signal: ctx.signal, timeoutMs: 30000, as: 'text' }); }
-      catch (e) {
-        if (e.kind === 'network') throw new (H().SourceError)('restricted', 'GDELT does not allow direct browser requests (no CORS header). Open the results on GDELT and import them from the News view.');
-        throw e;
+      // GDELT answers browsers when its one-request-per-5-seconds limit is respected; its rate-limit and error responses carry no CORS header, so they surface as network errors. Wait and retry once.
+      for (let attempt = 0; ; attempt++) {
+        try { raw = await H().request(url, { signal: ctx.signal, timeoutMs: 30000, as: 'text', cache: attempt === 0 }); break; }
+        catch (e) {
+          if (e.kind !== 'network') throw e;
+          if (attempt === 0) { await U().sleep(6500, ctx.signal); continue; }
+          throw new (H().SourceError)('restricted', 'GDELT did not return a readable response (it rate-limits to one request every 5 seconds and its error responses block browser access). Open the results on GDELT and import them from the News view, or rescan in a minute.');
+        }
       }
       let j;
       try { j = JSON.parse(raw); } catch (e) { throw new (H().SourceError)('parse', 'GDELT: ' + String(raw).slice(0, 140)); }
@@ -2542,7 +2553,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       // Validate
       const valid = R.geo.inUK(a.center.lat, a.center.lon);
       if (!valid) { stage('validate', 'error', 'The area centre is outside the UK.'); job.finishedAt = new Date().toISOString(); emit(); return job; }
-      stage('validate', 'done', 'Inside UK · nations touched: ' + a.nations.join(', ') + (a.areaKm2 > 3000 ? ' · large area: some sources are limited' : ''));
+      stage('validate', 'done', 'Inside UK · national registers checked: ' + a.nations.join(', ') + (a.primaryNation ? ' (place is in ' + a.primaryNation + ')' : '') + (a.areaKm2 > 3000 ? ' · large area: some sources are limited' : ''));
 
       // Coverage
       const disabled = new Set(params.disabledSources || []);

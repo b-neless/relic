@@ -36,7 +36,7 @@
       // Validate
       const valid = R.geo.inUK(a.center.lat, a.center.lon);
       if (!valid) { stage('validate', 'error', 'The area centre is outside the UK.'); job.finishedAt = new Date().toISOString(); emit(); return job; }
-      stage('validate', 'done', 'Inside UK · nations touched: ' + a.nations.join(', ') + (a.areaKm2 > 3000 ? ' · large area: some sources are limited' : ''));
+      stage('validate', 'done', 'Inside UK · national registers checked: ' + a.nations.join(', ') + (a.primaryNation ? ' (place is in ' + a.primaryNation + ')' : '') + (a.areaKm2 > 3000 ? ' · large area: some sources are limited' : ''));
 
       // Coverage
       const disabled = new Set(params.disabledSources || []);

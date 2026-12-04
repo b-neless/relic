@@ -12,6 +12,7 @@ PASS | 11. A recent reopening after an old closure shows as reopened
 PASS | 12. A private residential address is withheld
 PASS | 13. A hazardous underground feature is generalised and links are withheld
 PASS | 14. A verified public heritage attraction is shown as a public visit
+PASS | A disused railway line is not merged into a similarly named working bridge beside it
 PASS | Temporal: 2018 closure then 2023 conversion -> repurposed, both kept
 PASS | Syndicated copies of one story are one independent source
 PASS | Closed for the evening is not a status change
@@ -38,10 +39,11 @@ PASS | NL: Unusual heritage sites open to visitors
 PASS | NL: Disused architecture in Wales
 PASS | Haversine London to Birmingham ~163 km
 PASS | Point in radius polygon
+PASS | A Derry search touches Northern Ireland only, not Scotland
 PASS | Nation boxes include NI for Belfast bbox
 PASS | Wikidata Jan 1 is year-only
 PASS | Exact day kept
 PASS | GDELT seendate parsed to day
 PASS | Entity report withholds generalised location
 
-45/45 passed · 2026-12-04T12:31:51.112Z · node v22.23.5
+47/47 passed · 2026-12-04T12:42:38.623Z · node v22.23.5

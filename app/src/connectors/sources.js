@@ -376,8 +376,11 @@
         const cur = p.CurrentUse || '', former = p.FormerUse || '';
         const dwelling = DWELLING_USE.test(cur) || (!cur && DWELLING_USE.test(former));
         const claims = [];
+        if (/vacant|unused|disused/i.test(cur) && !yes(p.Derelict)) claims.push({ kind: 'status', value: 'reported-disused', subject: 'structure', date: null, text: 'Current use recorded as "' + cur + '" in the NI Historic Buildings Record (survey date not given).' });
         if (yes(p.Derelict)) claims.push({ kind: 'status', value: 'reported-derelict', subject: 'structure', date: null, text: 'Recorded as derelict in the NI Historic Buildings Record (survey date not given).' });
-        if (cur && former && cur.toLowerCase() !== former.toLowerCase() && !yes(p.Derelict)) claims.push({ kind: 'status', value: 'repurposed', subject: 'structure', date: null, text: 'Former use "' + former + '", current use "' + cur + '" (NI Historic Buildings Record).' });
+        const words = (x) => new Set(x.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3));
+        const overlap = [...words(cur)].some((w) => words(former).has(w));
+        if (cur && former && !overlap && !/vacant|unused|derelict|disused/i.test(cur) && !yes(p.Derelict)) claims.push({ kind: 'status', value: 'repurposed', subject: 'structure', date: null, text: 'Former use "' + former + '", current use "' + cur + '" (NI Historic Buildings Record).' });
         recs.push(base({
           id: 'ni:' + p.HB_ref, source: 'hed', sourceName: 'NI Historic Buildings Record', sourceType: 'official-register',
           name, lat: pt[1], lon: pt[0], categories: U().uniq(T().fromText(name, true).concat(T().fromText(cur + ' ' + former, true))), ids: { ni: p.HB_ref },
@@ -438,15 +441,20 @@
     licence: 'GDELT metadata free to use with attribution; articles remain the publishers\' copyright', attribution: 'News discovery by the GDELT Project', rateLimit: 'One request per scan, ≥5 s apart', caching: 'Session cache; RELIC stores headline, link and date only', refresh: 'Every 15 minutes', format: 'JSON',
     applies: (a) => a.newsName ? { ok: true } : { ok: false, state: 'not-applicable', reason: 'No place name for this area (map view or drawn area)' },
     run: async (a, ctx) => {
-      const place = String(a.newsName).replace(/["()]/g, '').trim();
+      // "Derry/Londonderry" broke GDELT's parser live ("query was too short or too long"): use the first name form.
+      const place = String(a.newsName).split('/')[0].replace(/["()]/g, '').trim();
       const query = '"' + place + '" (closed OR closure OR closes OR demolition OR demolished OR derelict OR abandoned OR restoration OR restored OR reopen OR reopens OR "planning application" OR "listed building" OR heritage OR conversion OR converted) sourcecountry:UK';
       const url = 'https://api.gdeltproject.org/api/v2/doc/doc?' + H().qs({ query, mode: 'ArtList', maxrecords: 100, format: 'json', sort: 'DateDesc' });
       C.gdelt.lastQuery = query;
       let raw;
-      try { raw = await H().request(url, { signal: ctx.signal, timeoutMs: 30000, as: 'text' }); }
-      catch (e) {
-        if (e.kind === 'network') throw new (H().SourceError)('restricted', 'GDELT does not allow direct browser requests (no CORS header). Open the results on GDELT and import them from the News view.');
-        throw e;
+      // GDELT answers browsers when its one-request-per-5-seconds limit is respected; its rate-limit and error responses carry no CORS header, so they surface as network errors. Wait and retry once.
+      for (let attempt = 0; ; attempt++) {
+        try { raw = await H().request(url, { signal: ctx.signal, timeoutMs: 30000, as: 'text', cache: attempt === 0 }); break; }
+        catch (e) {
+          if (e.kind !== 'network') throw e;
+          if (attempt === 0) { await U().sleep(6500, ctx.signal); continue; }
+          throw new (H().SourceError)('restricted', 'GDELT did not return a readable response (it rate-limits to one request every 5 seconds and its error responses block browser access). Open the results on GDELT and import them from the News view, or rescan in a minute.');
+        }
       }
       let j;
       try { j = JSON.parse(raw); } catch (e) { throw new (H().SourceError)('parse', 'GDELT: ' + String(raw).slice(0, 140)); }

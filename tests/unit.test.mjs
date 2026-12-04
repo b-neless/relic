@@ -133,6 +133,12 @@ test('14. A verified public heritage attraction is shown as a public visit', () 
   assert.equal(entities[0].marker, 'public');
 });
 
+test('A disused railway line is not merged into a similarly named working bridge beside it', () => {
+  const line = osm({ railway: 'abandoned', 'abandoned:railway': 'rail', name: 'Synthetic Tay Bridge' }, { kind: 'linear', lat: 56.4370, lon: -2.9880 });
+  const bridge = rec({ source: 'hes', sourceType: 'official-register', name: 'Synthetic Tay Rail Bridge', ids: { hes: 'LB99999' }, lat: 56.4372, lon: -2.9884, categories: ['transport'] });
+  assert.equal(pipeline([line, bridge]).entities.length, 2);
+});
+
 /* ---------- temporal reasoning (spec §18 example) ---------- */
 test('Temporal: 2018 closure then 2023 conversion -> repurposed, both kept', () => {
   const r = osm({ amenity: 'cinema', name: 'Synthetic Electric Cinema' }); r.claims = [];
@@ -185,6 +191,7 @@ test('NL: Disused architecture in Wales', () => { const p = pq('Disused architec
 /* ---------- geography ---------- */
 test('Haversine London to Birmingham ~163 km', () => { const d = R.geo.haversineKm(51.5074, -0.1278, 52.4862, -1.8904); assert.ok(d > 160 && d < 166, String(d)); });
 test('Point in radius polygon', () => { const g = R.geo.circlePolygon(52.388, -2.25, 8); assert.ok(R.geo.pointInGeometry(-2.25, 52.40, g)); assert.ok(!R.geo.pointInGeometry(-2.0, 52.6, g)); });
+test('A Derry search touches Northern Ireland only, not Scotland', () => assert.deepEqual(Array.from(R.geo.nationsForBbox([-7.397, 54.954, -7.246, 55.041])), ['Northern Ireland']));
 test('Nation boxes include NI for Belfast bbox', () => assert.ok(R.geo.nationsForBbox([-6.0, 54.55, -5.85, 54.65]).includes('Northern Ireland')));
 
 /* ---------- dates never gain precision ---------- */

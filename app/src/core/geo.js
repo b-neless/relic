@@ -116,15 +116,16 @@
   /* Rough national extents, used only to decide which national registers are
      worth querying for an area. Registers outside their nation return nothing,
      so a generous box costs little and never hides a result. */
+  // Scotland is two boxes so it does not swallow Northern Ireland's north coast (a Derry search queried HES live).
   G.NATION_BOXES = {
-    'England': [-6.45, 49.85, 1.80, 55.82],
-    'Scotland': [-8.70, 54.60, -0.70, 60.90],
-    'Wales': [-5.45, 51.35, -2.65, 53.45],
-    'Northern Ireland': [-8.20, 54.00, -5.40, 55.35]
+    'England': [[-6.45, 49.85, 1.80, 55.82]],
+    'Scotland': [[-5.45, 54.60, -0.70, 60.90], [-8.70, 55.28, -5.45, 60.90]],
+    'Wales': [[-5.45, 51.35, -2.65, 53.45]],
+    'Northern Ireland': [[-8.20, 54.00, -5.40, 55.35]]
   };
   G.bboxIntersects = (a, b) => !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
-  G.nationsForBbox = (b) => Object.keys(G.NATION_BOXES).filter((n) => G.bboxIntersects(b, G.NATION_BOXES[n]));
-  G.inUK = (lat, lon) => Object.values(G.NATION_BOXES).some((x) => lon >= x[0] && lon <= x[2] && lat >= x[1] && lat <= x[3]);
+  G.nationsForBbox = (b) => Object.keys(G.NATION_BOXES).filter((n) => G.NATION_BOXES[n].some((x) => G.bboxIntersects(b, x)));
+  G.inUK = (lat, lon) => Object.values(G.NATION_BOXES).some((boxes) => boxes.some((x) => lon >= x[0] && lon <= x[2] && lat >= x[1] && lat <= x[3]));
 
   R.geo = G;
 })(globalThis.RELIC = globalThis.RELIC || {});
