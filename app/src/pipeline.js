@@ -64,7 +64,13 @@
       stage('query', 'running', '0 of ' + runnable.length + ' complete');
       let done = 0;
       const records = [];
+      const maxPar = Math.max(1, +((R.store && R.store.data().settings.maxParallel) || runnable.length));
+      let slots = maxPar; const waiters = [];
+      const acquire = () => slots > 0 ? (slots--, Promise.resolve()) : new Promise((r) => waiters.push(r));
+      const release = () => { const w = waiters.shift(); if (w) w(); else slots++; };
       await Promise.all(runnable.map(async (c) => {
+        await acquire();
+        try {
         const s = job.sources[c.id];
         s.state = 'running'; s.stateLabel = P.SOURCE_STATES.running; const t0 = Date.now(); emit();
         try {
@@ -80,6 +86,7 @@
         }
         s.ms = Date.now() - t0; s.stateLabel = P.SOURCE_STATES[s.state];
         done++; stage('query', 'running', done + ' of ' + runnable.length + ' complete');
+        } finally { release(); }
       }));
       const okN = Object.values(job.sources).filter((s) => s.state === 'ok' || s.state === 'zero').length;
       const failN = Object.values(job.sources).filter((s) => s.state === 'failed').length;

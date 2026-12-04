@@ -49,4 +49,4 @@ PASS | After reload: last workspace restored | explorer
 PASS | After reload: explorer records persist | {"j":1,"p":1,"pl":1,"ev":1}
 PASS | No uncaught script errors | 
 
-50/50 passed · 2026-12-04T13:34:30.360Z · SYNTHETIC FIXTURES, offline
+50/50 passed · 2026-12-04T13:36:16.528Z · SYNTHETIC FIXTURES, offline

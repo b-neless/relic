@@ -54,11 +54,13 @@
     map.addSource('tool', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'tool-line', type: 'line', source: 'tool', paint: { 'line-color': '#86AF87', 'line-width': 2.5, 'line-dasharray': [2, 1] } });
     map.addLayer({ id: 'tool-pt', type: 'circle', source: 'tool', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': '#86AF87', 'circle-stroke-color': '#101411', 'circle-stroke-width': 1.5 } });
-    map.addSource('results', { type: 'geojson', data: filteredData(), cluster: true, clusterRadius: 44, clusterMaxZoom: 15, promoteId: 'id' });
+    const st = (R.store && R.store.data().settings) || {};
+    const ms = { small: 0.8, normal: 1, large: 1.3 }[st.markerSize || 'normal'] || 1;
+    map.addSource('results', { type: 'geojson', data: filteredData(), cluster: st.clustering !== false, clusterRadius: 44, clusterMaxZoom: 15, promoteId: 'id' });
     map.addLayer({ id: 'clusters', type: 'circle', source: 'results', filter: ['has', 'point_count'], paint: { 'circle-color': ['step', ['get', 'point_count'], '#3d4a3e', 20, '#4b5a4c', 80, '#5d6b55'], 'circle-stroke-color': '#C4AD78', 'circle-stroke-width': 1.5, 'circle-radius': ['step', ['get', 'point_count'], 15, 20, 19, 80, 24] } });
     map.addLayer({ id: 'cluster-count', type: 'symbol', source: 'results', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': R.mapstyles.FONT_B, 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#E8E2D4' } });
     map.addLayer({ id: 'sel-halo', type: 'circle', source: 'results', filter: ['==', ['get', 'id'], selectedId || ''], paint: { 'circle-radius': 19, 'circle-color': 'rgba(196,173,120,.18)', 'circle-stroke-color': '#C4AD78', 'circle-stroke-width': 2 } });
-    map.addLayer({ id: 'points', type: 'symbol', source: 'results', filter: ['!', ['has', 'point_count']], layout: { 'icon-image': ['concat', 'm-', ['get', 'marker'], '-', ['get', 'cat']], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.75, 15, 1] } });
+    map.addLayer({ id: 'points', type: 'symbol', source: 'results', filter: ['!', ['has', 'point_count']], layout: { 'icon-image': ['concat', 'm-', ['get', 'marker'], '-', ['get', 'cat']], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.75 * ms, 15, 1 * ms] } });
     map.addLayer({ id: 'labels', type: 'symbol', source: 'results', minzoom: 14.5, filter: ['!', ['has', 'point_count']], layout: { 'text-field': ['get', 'name'], 'text-font': R.mapstyles.FONT, 'text-size': 11.5, 'text-offset': [0, 1.4], 'text-anchor': 'top', 'text-max-width': 10, 'text-optional': true }, paint: { 'text-color': R.mapstyles.palette(styleId).place || '#E8E2D4', 'text-halo-color': R.mapstyles.palette(styleId).halo || '#101411', 'text-halo-width': 1.5 } });
     if (V.nls) addNls(V.nls.layer, V.nls.key, V.nls.opacity);
   };
@@ -115,6 +117,7 @@
     if (!st) { R.dom.toast('Satellite and Topographic use MapTiler imagery with your own free key. Add it in Settings → Maps.', 'warn', 7000); return false; }
     styleId = id; if (V.map) { V.fallback = false; V.map.setStyle(st); } return true;
   };
+  V.reload = () => { if (V.map && styleId) V.setStyle(styleId); };
   V.setUnits = (u) => { units = u; if (V.scale) V.scale.setUnit(u === 'km' ? 'metric' : 'imperial'); };
   V.on = (ev, fn) => handlers[ev].push(fn);
 

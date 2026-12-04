@@ -43,6 +43,9 @@
     const st = R.store.data().settings, root = document.documentElement;
     root.dataset.theme = st.theme || 'dark';
     R.util.dateStyle = st.dateFormat || 'long';
+    const ACC = { sage: ['#86AF87', '#0f140f', '#4f7552', '#fff'], bronze: ['#C4AD78', '#1B211C', '#7a5c1c', '#fff'], slate: ['#7E93B3', '#0f140f', '#3f5a80', '#fff'], clay: ['#B98B82', '#1B211C', '#8c4a3d', '#fff'] }[st.accent || 'sage'];
+    if (ACC && root.dataset.theme !== 'contrast') { const light = root.dataset.theme === 'light'; root.style.setProperty('--accent', light ? ACC[2] : ACC[0]); root.style.setProperty('--accent-ink', light ? ACC[3] : ACC[1]); root.style.setProperty('--sage', light ? ACC[2] : ACC[0]); }
+    else { root.style.removeProperty('--accent'); root.style.removeProperty('--accent-ink'); root.style.removeProperty('--sage'); }
     root.dataset.density = st.density || 'comfortable';
     root.dataset.fontsize = st.fontSize || 'normal';
     root.dataset.motion = st.reducedMotion ? 'reduced' : 'normal';
@@ -275,7 +278,9 @@
       if (R.mapview.available) { const fitNow = () => R.mapview.fit(snap.job.area.bbox); if (R.mapview.map.loaded()) fitNow(); else R.mapview.map.once('load', fitNow); }
       $('#activity').classList.add('closed');
     }
-    A.go(ses && ses.view && document.getElementById('view-' + ses.view) ? ses.view : 'home');
+    const start = R.store.setting('startView') || 'last';
+    const startView = start === 'last' ? (ses && ses.view) : start;
+    A.go(startView && document.getElementById('view-' + startView) ? startView : 'home');
     if (ses && ses.selectedId && S.entities.some((e) => e.id === ses.selectedId) && S.view === 'discover') A.openEntity(ses.selectedId, true);
   };
   A.persistSession = () => { try { R.store.setSession({ view: S.view, selectedId: S.selectedId, mapView: R.mapview.view() }); } catch (e) { /* storage unavailable */ } };
