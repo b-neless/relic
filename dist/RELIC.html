@@ -114,7 +114,10 @@ select.ctl { padding-right: 26px; appearance: none; background-image: linear-gra
 .page { max-width: 1180px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 48px; }
 
 /* ---------- discover workspace ---------- */
-.workspace { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+.workspace { display: flex; flex-direction: column; overflow: hidden; }
+.workspace > * { flex: none; }
+.workspace > .split { flex: 1 1 auto; height: 0; }
+.workspace > [hidden] { display: none; }
 .filterbar { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--bg2); overflow-x: auto; scrollbar-width: thin; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--line2); background: transparent; cursor: pointer; white-space: nowrap; font-size: 12.5px; color: var(--ink2); flex: none; }
 .chip svg { width: 14px; height: 14px; }
@@ -402,6 +405,21 @@ details summary { cursor: pointer; color: var(--ink2); }
 .cites li { margin: 3px 0; }
 .cites li.flash { background: var(--forest); }
 .llm .llmtext { margin-top: 8px; color: var(--ink); font-size: 13.5px; }
+/* ---------- Research tabs ---------- */
+.rtabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 10px 0; border-bottom: 1px solid var(--line); background: var(--bg); overflow-x: auto; }
+.rtabs[hidden] { display: none; }
+.rtab { display: flex; align-items: center; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--panel); max-width: 240px; }
+.rtab button[role="tab"] { border: 0; background: transparent; padding: 6px 4px 6px 12px; cursor: pointer; color: var(--ink3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rtab button[aria-selected="true"] { color: var(--ink); }
+.rtab:has(button[aria-selected="true"]) { background: var(--panel2); border-color: var(--line2); box-shadow: inset 0 2px 0 var(--bronze); }
+.rtab .n { font-family: var(--mono); font-size: 11px; color: var(--bronze); margin-left: 4px; }
+.rtab .x { border: 0; background: transparent; color: var(--ink3); cursor: pointer; padding: 4px 8px 4px 2px; display: grid; place-items: center; }
+.rtab .x svg { width: 13px; height: 13px; }
+.rtab .x:hover { color: var(--ink); }
+.rtab-add { border: 0; background: transparent; color: var(--ink3); cursor: pointer; padding: 6px 8px; display: grid; place-items: center; }
+.rtab-add svg { width: 16px; height: 16px; }
+.rtab-add:hover { color: var(--bronze); }
+.libmap { position: relative; height: min(62vh, 560px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 10px; }
 @media (max-width: 1100px) { .act-body { grid-template-columns: 1fr; } .grid3 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 860px) {
   .split, .split.list-only, .split.map-full { grid-template-columns: 1fr; grid-template-rows: 45vh 0 1fr; }
@@ -447,6 +465,7 @@ details summary { cursor: pointer; color: var(--ink2); }
       <section class="view" id="view-home" aria-label="Home"></section>
       <section class="view workspace" id="view-discover" aria-label="Discover" hidden>
         <div class="banner" id="cachedBanner" hidden><span id="cachedText"></span><button class="btn sm" id="rescan">Rescan now</button></div>
+        <div class="rtabs" id="rtabs" role="tablist" aria-label="Research tabs" hidden></div>
         <div class="filterbar" id="filterbar" role="toolbar" aria-label="Filters"></div>
         <div class="split" id="split">
           <div class="mapwrap" id="mapwrap">
@@ -1675,6 +1694,20 @@ details summary { cursor: pointer; color: var(--ink2); }
       marker: e.marker, sensitivity: e.sensitivity, related: e.related, articles: e.articles, nation: e.nation, area: e.area, rank: e.rank, earliestYear: e.earliestYear, base: e.base, flags: e.flags
     })),
 
+    /* Add a parsed collection file (see core/share.js). Existing saved places are never overwritten. */
+    importCollection: (parsed, fileName) => {
+      const at = new Date().toISOString(); let added = 0, existing = 0;
+      const id = R.util.uid('col');
+      const col = { id, name: parsed.collection.name, description: parsed.collection.description, color: parsed.collection.color, items: [], notes: parsed.collection.notes || '', tags: [], createdAt: at, private: true, importedFrom: fileName || 'file', importedAt: at };
+      for (const it of parsed.items) {
+        const sid = it.snapshot.id;
+        if (data.library[sid]) existing++;
+        else { data.library[sid] = { id: sid, savedAt: at, updatedAt: at, notes: it.notes || '', tags: it.tags || [], snapshot: it.snapshot, importedFrom: fileName || 'file', importedAt: at }; added++; }
+        if (!col.items.includes(sid)) col.items.push(sid);
+      }
+      data.collections[id] = col; save();
+      return { collection: col, added, existing };
+    },
     createCollection: (name, desc, color) => {
       const id = R.util.uid('col');
       data.collections[id] = { id, name: name || 'Untitled collection', description: desc || '', color: color || '#C4AD78', items: [], notes: '', tags: [], createdAt: new Date().toISOString(), private: true };
@@ -2326,6 +2359,63 @@ details summary { cursor: pointer; color: var(--ink2); }
     return out;
   };
   R.corrections = K;
+})(globalThis.RELIC = globalThis.RELIC || {});
+
+</script>
+<script>/* src/core/share.js */
+/* RELIC collection sharing by file (pure). Files are plain JSON the recipient imports.
+   Private notes and tags are left out unless the sender chooses to include them.
+   Imported files are untrusted: validated, size-limited, re-checked by the safety rules,
+   and kept labelled as imported. Nothing is uploaded anywhere. */
+(function (R) {
+  'use strict';
+  const SH = {};
+  SH.KIND = 'relic-collection';
+  SH.VERSION = 1;
+  SH.MAX_ITEMS = 2000;
+  SH.MAX_BYTES = 15 * 1024 * 1024;
+
+  SH.build = (col, items, opts) => {
+    const o = opts || {};
+    return JSON.stringify({
+      app: 'RELIC', kind: SH.KIND, version: SH.VERSION, exportedAt: (o.now || new Date()).toISOString(),
+      notice: 'Shared from RELIC. Records are as retrieved on the dates shown and may be out of date. Status and history are never permission to visit.',
+      collection: { name: col.name, description: col.description || '', color: col.color || '#C4AD78', notes: o.includeNotes ? (col.notes || '') : '' },
+      items: items.map((i) => ({ snapshot: i.snapshot, savedAt: i.savedAt, notes: o.includeNotes ? (i.notes || '') : '', tags: o.includeNotes ? (i.tags || []) : [] }))
+    }, null, 1);
+  };
+
+  const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+  SH.parse = (text) => {
+    if (typeof text !== 'string' || text.length > SH.MAX_BYTES) throw new Error('File is empty or larger than 15 MB.');
+    let j;
+    try { j = JSON.parse(text); } catch (e) { throw new Error('Not a valid RELIC collection file (not JSON).'); }
+    if (!j || j.app !== 'RELIC' || j.kind !== SH.KIND) throw new Error('Not a RELIC collection file.');
+    if (j.version > SH.VERSION) throw new Error('This collection was made by a newer version of RELIC.');
+    if (!Array.isArray(j.items) || j.items.length > SH.MAX_ITEMS) throw new Error('The file has no items or too many (limit ' + SH.MAX_ITEMS + ').');
+    const col = j.collection || {};
+    const out = { collection: { name: str(col.name, 120) || 'Imported collection', description: str(col.description, 2000), color: /^#[0-9a-f]{6}$/i.test(col.color || '') ? col.color : '#C4AD78', notes: str(col.notes, 20000) }, items: [], skipped: { invalid: 0, outsideUK: 0, withheld: 0 }, generalised: 0, exportedAt: str(j.exportedAt, 40) };
+    for (const it of j.items) {
+      const s = it && it.snapshot;
+      if (!s || typeof s.id !== 'string' || typeof s.name !== 'string' || typeof s.lat !== 'number' || typeof s.lon !== 'number' || !s.status || !s.access) { out.skipped.invalid++; continue; }
+      if (!R.geo.inUK(s.lat, s.lon)) { out.skipped.outsideUK++; continue; }
+      const snap = JSON.parse(JSON.stringify(s));
+      snap.name = str(snap.name, 300);
+      snap.records = Array.isArray(snap.records) ? snap.records : [];
+      snap.links = Array.isArray(snap.links) ? snap.links.filter((l) => l && (!l.url || /^https:\/\//i.test(l.url))) : [];
+      snap.records.forEach((r) => { if (r.url && !/^https?:\/\//i.test(r.url)) r.url = null; });
+      snap.categories = Array.isArray(snap.categories) && snap.categories.length ? snap.categories : ['heritage'];
+      snap.altNames = Array.isArray(snap.altNames) ? snap.altNames : [];
+      snap.claims = Array.isArray(snap.claims) ? snap.claims : []; snap.events = Array.isArray(snap.events) ? snap.events : [];
+      snap.designations = Array.isArray(snap.designations) ? snap.designations : []; snap.base = snap.base || {}; snap.flags = snap.flags || {};
+      const r = R.safety.apply([snap]);
+      if (!r.kept.length) { out.skipped.withheld++; continue; }
+      if (r.kept[0].precision === 'generalised') out.generalised++;
+      out.items.push({ snapshot: r.kept[0], notes: str(it.notes, 20000), tags: Array.isArray(it.tags) ? it.tags.filter((t) => typeof t === 'string').slice(0, 30).map((t) => t.slice(0, 60)) : [], savedAt: str(it.savedAt, 40) });
+    }
+    return out;
+  };
+  R.share = SH;
 })(globalThis.RELIC = globalThis.RELIC || {});
 
 </script>
@@ -3258,7 +3348,14 @@ details summary { cursor: pointer; color: var(--ink2); }
     };
     P.STAGES.forEach(([id, label]) => { job.stages[id] = { id, label, state: 'pending', detail: '' }; });
     const emit = () => hooks && hooks.onUpdate && hooks.onUpdate(job);
-    const stage = (id, state, detail) => { Object.assign(job.stages[id], { state, detail: detail == null ? job.stages[id].detail : detail, at: Date.now() }); emit(); };
+    let lastEnd = Date.now();
+    const stage = (id, state, detail) => {
+      const s = job.stages[id], now = Date.now();
+      if (state === 'running' && !s.startedAt) s.startedAt = now;
+      if (/done|skipped|error|cancelled/.test(state)) { s.ms = now - (s.startedAt || lastEnd); lastEnd = now; }
+      Object.assign(s, { state, detail: detail == null ? s.detail : detail, at: now });
+      emit();
+    };
     job.cancel = () => { job.cancelled = true; ctrl.abort(); };
 
     job.promise = (async () => {
@@ -3537,7 +3634,24 @@ details summary { cursor: pointer; color: var(--ink2); }
     'industrial': { label: 'Industrial', bg: '#d9d7d1', wood: '#c8cdc0', grass: '#cfd3c7', farm: '#d6d4cc', res: '#d3d1ca', ind: '#c4b3a0', rail: '#bfb7aa', cem: '#c6ccbd', park: '#c4cdbb', water: '#a7b7bd', wline: '#8fa3aa', bld: '#c2bfb8', bldl: '#aaa59b', minor: '#f2f1ee', minorc: '#bdb9b0', sec: '#f4f1ea', pri: '#e9e2d2', mot: '#d6c39c', casing: '#9e978a', railc: '#3f423e', bnd: '#8f877a', place: '#23272a', place2: '#3a3f42', halo: '#e9e7e2', road: '#4b4f50', wlab: '#4d6670' },
     'minimal': { label: 'Minimal', bg: '#f4f3ef', wood: '#ebeee5', grass: '#eef0e8', farm: '#f2f1ec', res: '#f0eee9', ind: '#ecebe6', rail: '#eceae4', cem: '#eaede4', park: '#e7ecdf', water: '#d6dfe2', wline: '#c7d4d8', bld: '#e9e6df', bldl: '#e0dcd3', minor: '#ffffff', minorc: '#e4e0d7', sec: '#ffffff', pri: '#ffffff', mot: '#f1e6cf', casing: '#d8d2c4', railc: '#b9b4aa', bnd: '#c9c2b4', place: '#2b302c', place2: '#5a615b', halo: '#f4f3ef', road: '#7c837d', wlab: '#6f8a93', minimal: true }
   };
-  M.STYLES = Object.keys(P).map((k) => ({ id: k, label: P[k].label }));
+  /* Licensed imagery and terrain through the user's own MapTiler key (raster map tiles, 256 px). */
+  M.KEYED = {
+    satellite: { label: 'Satellite (MapTiler)', tiles: 'https://api.maptiler.com/maps/satellite/256/{z}/{x}/{y}.jpg?key=', place: '#ffffff', halo: '#000000', labels: true },
+    topo: { label: 'Topographic (MapTiler)', tiles: 'https://api.maptiler.com/maps/topo-v2/256/{z}/{x}/{y}.png?key=', place: '#1B211C', halo: '#ffffff', labels: false }
+  };
+  M.STYLES = Object.keys(P).map((k) => ({ id: k, label: P[k].label })).concat(Object.keys(M.KEYED).map((k) => ({ id: k, label: M.KEYED[k].label, needsKey: true })));
+  M.needsKey = (id) => !!M.KEYED[id];
+  M.keyedStyle = (id, key) => {
+    const k = M.KEYED[id];
+    const layers = [{ id: 'bg', type: 'background', paint: { 'background-color': '#0f1411' } }, { id: 'raster', type: 'raster', source: 'mt' }];
+    const sources = { mt: { type: 'raster', tiles: [k.tiles + encodeURIComponent(key)], tileSize: 256, maxzoom: 20, attribution: '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">© MapTiler</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>' } };
+    if (k.labels) {
+      sources.omt = { type: 'vector', url: M.TILE_URL };
+      const name = ['coalesce', ['get', 'name'], ['get', 'name:latin']];
+      layers.push({ id: 'place-town', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 8, filter: ['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]], layout: { 'text-field': name, 'text-font': M.FONT_B, 'text-size': 13 }, paint: { 'text-color': k.place, 'text-halo-color': k.halo, 'text-halo-width': 1.6 } });
+    }
+    return { version: 8, name: 'RELIC ' + k.label, glyphs: M.GLYPHS, sources, layers };
+  };
 
   const lw = (a, b, c) => ['interpolate', ['exponential', 1.5], ['zoom'], 6, a, 12, b, 17, c];
   const name = ['coalesce', ['get', 'name'], ['get', 'name:latin']];
@@ -3572,7 +3686,7 @@ details summary { cursor: pointer; color: var(--ink2); }
   /* Fallback if the vector provider is unreachable: OSM standard raster tiles (light use only, per OSMF tile policy). */
   M.rasterFallback = () => ({ version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] });
 
-  M.palette = (id) => P[id] || P['relic-dark'];
+  M.palette = (id) => P[id] || (M.KEYED[id] ? { place: M.KEYED[id].place, halo: M.KEYED[id].halo } : P['relic-dark']);
   R.mapstyles = M;
 })(globalThis.RELIC = globalThis.RELIC || {});
 
@@ -3649,7 +3763,7 @@ details summary { cursor: pointer; color: var(--ink2); }
     styleId = (opts && opts.style) || styleId; units = (opts && opts.units) || units;
     if (typeof maplibregl === 'undefined') { V.available = false; return false; }
     try {
-      V.map = new maplibregl.Map({ container, style: R.mapstyles.build(styleId), center: [-2.6, 54.3], zoom: 5.1, attributionControl: false, dragRotate: true, pitchWithRotate: false, maxPitch: 0, hash: false });
+      V.map = new maplibregl.Map({ container, style: V.styleFor(styleId) || R.mapstyles.build('relic-dark'), center: [-2.6, 54.3], zoom: 5.1, attributionControl: false, dragRotate: true, pitchWithRotate: false, maxPitch: 0, hash: false });
     } catch (e) { V.available = false; V.error = e.message; return false; }
     V.available = true;
     const map = V.map;
@@ -3686,7 +3800,15 @@ details summary { cursor: pointer; color: var(--ink2); }
   };
 
   V.useFallback = () => { if (!V.map) return; V.map.setStyle(Object.assign(R.mapstyles.rasterFallback(), { glyphs: R.mapstyles.GLYPHS })); };
-  V.setStyle = (id) => { styleId = id; if (V.map) { V.fallback = false; V.map.setStyle(R.mapstyles.build(id)); } };
+  V.styleFor = (id) => {
+    if (R.mapstyles.needsKey(id)) { const key = R.store.secret('maptiler'); if (key) return R.mapstyles.keyedStyle(id, key); return null; }
+    return R.mapstyles.build(id);
+  };
+  V.setStyle = (id) => {
+    const st = V.styleFor(id);
+    if (!st) { R.dom.toast('Satellite and Topographic use MapTiler imagery with your own free key. Add it in Settings → Maps.', 'warn', 7000); return false; }
+    styleId = id; if (V.map) { V.fallback = false; V.map.setStyle(st); } return true;
+  };
   V.setUnits = (u) => { units = u; if (V.scale) V.scale.setUnit(u === 'km' ? 'metric' : 'imperial'); };
   V.on = (ev, fn) => handlers[ev].push(fn);
 
@@ -4235,8 +4357,8 @@ details summary { cursor: pointer; color: var(--ink2); }
       '<h2 style="margin-top:28px">Saved places (' + Object.keys(d.library).length + ')</h2>' +
       '<div class="toolbar"><input type="search" id="libQ" placeholder="Search names, notes, tags" value="' + esc(L.q) + '" aria-label="Search library"><select class="ctl" id="libSort" aria-label="Sort"><option value="recent">Recently updated</option><option value="name">Name</option><option value="earliest">Earliest date</option></select>' +
       (tags.length ? '<select class="ctl" id="libTag" aria-label="Tag"><option value="">All tags</option>' + tags.map((t) => '<option' + (t === L.tag ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>' : '') +
-      '<div class="seg" role="group" aria-label="View"><button data-lv="grid" aria-pressed="' + (L.view === 'grid') + '">Grid</button><button data-lv="list" aria-pressed="' + (L.view === 'list') + '">List</button><button data-lv="timeline" aria-pressed="' + (L.view === 'timeline') + '">Timeline</button></div>' +
-      '<span style="flex:1"></span><button class="btn sm" id="libExport">' + D().ICON.export + ' Export library</button><label class="btn sm">Import<input type="file" id="libImport" accept="application/json,.json" hidden></label></div>' +
+      '<div class="seg" role="group" aria-label="View"><button data-lv="grid" aria-pressed="' + (L.view === 'grid') + '">Grid</button><button data-lv="list" aria-pressed="' + (L.view === 'list') + '">List</button><button data-lv="timeline" aria-pressed="' + (L.view === 'timeline') + '">Timeline</button><button data-lv="map" aria-pressed="' + (L.view === 'map') + '">Map</button></div>' +
+      '<span style="flex:1"></span><button class="btn sm" id="libExport">' + D().ICON.export + ' Export library</button><label class="btn sm">Import<input type="file" id="libImport" accept="application/json,.json" hidden></label><label class="btn sm">Import collection file<input type="file" id="colImport" accept=".json,application/json" hidden></label></div>' +
       (items.length ? W.libItems(items, L.view) : '<div class="empty"><h3>Nothing saved yet</h3><p class="small">Open any location and press Save. Saved dossiers open even when you are offline.</p></div>') + '</div>';
     const v = $('#view-library');
     v.querySelector('#libSort').value = L.sort;
@@ -4247,13 +4369,34 @@ details summary { cursor: pointer; color: var(--ink2); }
     v.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => { W.openCollection = b.dataset.col; W.library(); }));
     v.querySelectorAll('[data-item]').forEach((b) => b.addEventListener('click', () => A().openEntity(b.dataset.item, true)));
     v.querySelector('#newCol').addEventListener('click', () => R.dossier.newCollection(() => W.library()));
+    v.querySelector('#colImport').addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > R.share.MAX_BYTES) { D().toast('That file is larger than 15 MB.', 'err'); return; } f.text().then((t) => { try { const p = R.share.parse(t); if (!p.items.length) throw new Error('No usable places in the file.'); const r = R.store.importCollection(p, f.name); const sk = p.skipped.invalid + p.skipped.outsideUK + p.skipped.withheld; D().toast('Imported “' + r.collection.name + '”: ' + r.added + ' new place' + (r.added === 1 ? '' : 's') + (r.existing ? ', ' + r.existing + ' already saved (kept yours)' : '') + (sk ? ', ' + sk + ' skipped by safety or validation rules' : '') + '.', '', 8000); W.openCollection = r.collection.id; W.library(); } catch (err) { D().toast('Import failed: ' + err.message, 'err', 7000); } }); });
+    if (L.view === 'map') W.libMap(items);
     v.querySelector('#libExport').addEventListener('click', () => { if (!D().download('RELIC library ' + U().todayISO() + '.json', R.store.exportAll(), 'application/json')) D().copy(R.store.exportAll()); });
     v.querySelector('#libImport').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
       f.text().then((t) => { try { R.store.importAll(t); D().toast('Library imported (your previous data was backed up first).'); W.library(); } catch (err) { D().toast('Import failed: ' + err.message, 'err'); } });
     });
   };
+  /* Library map: saved places on their own small map (generalised places shown as approximate). */
+  W.libMap = (items) => {
+    const host = $('#libmap'); if (!host) return;
+    if (typeof maplibregl === 'undefined') { host.innerHTML = '<div class="empty"><p>The map library is not available offline. Use Grid, List or Timeline.</p></div>'; return; }
+    if (W._libMap) { try { W._libMap.remove(); } catch (e) { /* old map */ } }
+    const style = R.mapview.styleFor(R.store.setting('mapStyle')) || R.mapstyles.build('relic-dark');
+    const map = W._libMap = new maplibregl.Map({ container: host, style, center: [-2.6, 54.3], zoom: 5, attributionControl: { compact: true } });
+    const fc = { type: 'FeatureCollection', features: items.map((i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [i.snapshot.lon, i.snapshot.lat] }, properties: { id: i.id, name: i.snapshot.name, status: i.snapshot.status.label, approx: i.snapshot.precision === 'generalised' } })) };
+    map.on('load', () => {
+      map.addSource('lib', { type: 'geojson', data: fc });
+      map.addLayer({ id: 'lib-pt', type: 'circle', source: 'lib', paint: { 'circle-radius': 7, 'circle-color': ['case', ['get', 'approx'], '#B98B82', '#C4AD78'], 'circle-stroke-color': '#101411', 'circle-stroke-width': 1.5 } });
+      map.addLayer({ id: 'lib-lb', type: 'symbol', source: 'lib', minzoom: 12, layout: { 'text-field': ['get', 'name'], 'text-font': R.mapstyles.FONT, 'text-size': 11.5, 'text-offset': [0, 1.2], 'text-anchor': 'top' }, paint: { 'text-color': '#E8E2D4', 'text-halo-color': '#101411', 'text-halo-width': 1.4 } });
+      if (items.length) { const b = items.reduce((a, i) => [Math.min(a[0], i.snapshot.lon), Math.min(a[1], i.snapshot.lat), Math.max(a[2], i.snapshot.lon), Math.max(a[3], i.snapshot.lat)], [180, 90, -180, -90]); map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 14, duration: 0 }); }
+      map.on('click', 'lib-pt', (e) => A().openEntity(e.features[0].properties.id, true));
+      map.on('mouseenter', 'lib-pt', () => { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', 'lib-pt', () => { map.getCanvas().style.cursor = ''; });
+    });
+  };
   W.libItems = (items, view) => {
+    if (view === 'map') return '<div id="libmap" class="libmap" role="region" aria-label="Map of saved places. The same places are listed in the List view."></div><p class="small muted">Bronze: exact location. Clay: generalised location (approximate area only).</p>';
     const card = (i) => { const s = i.snapshot; return '<button class="libcard" data-item="' + esc(i.id) + '"><span style="display:flex;gap:8px;align-items:center">' + D().markerSvg(s.marker, s.categories[0]) + '<span class="t">' + esc(s.name) + '</span></span><span class="small muted">' + esc(s.status.label) + ' · ' + esc(s.area || '') + '</span>' + ((i.tags || []).length ? '<span class="small">' + i.tags.map((t) => '<span class="pill">' + esc(t) + '</span>').join(' ') + '</span>' : '') + (i.notes ? '<span class="small muted">' + esc(i.notes.slice(0, 90)) + (i.notes.length > 90 ? '…' : '') + '</span>' : '') + '<span class="small muted">Saved ' + D().ago(i.savedAt) + '</span></button>'; };
     if (view === 'grid') return '<div class="libgrid">' + items.map(card).join('') + '</div>';
     if (view === 'list') return '<div class="scroll"><table class="tbl"><thead><tr><th>Name</th><th>Status</th><th>Evidence</th><th>Area</th><th>Tags</th><th>Saved</th></tr></thead><tbody>' + items.map((i) => '<tr><td><a href="#" data-item="' + esc(i.id) + '">' + esc(i.snapshot.name) + '</a></td><td>' + esc(i.snapshot.status.label) + '</td><td>' + esc(i.snapshot.status.confidence) + '</td><td>' + esc(i.snapshot.area || '') + '</td><td>' + esc((i.tags || []).join(', ')) + '</td><td class="num">' + esc((i.savedAt || '').slice(0, 10)) + '</td></tr>').join('') + '</tbody></table></div>';
@@ -4264,7 +4407,7 @@ details summary { cursor: pointer; color: var(--ink2); }
     const d = R.store.data();
     const items = c.items.map((id) => d.library[id]).filter(Boolean);
     $('#view-library').innerHTML = '<div class="page"><button class="btn sm ghost" id="colBack">' + D().ICON.back + ' Library</button>' +
-      '<div style="display:flex;gap:12px;align-items:center;margin-top:10px"><span class="colsw" style="width:18px;height:18px;background:' + esc(c.color) + '"></span><h1 style="flex:1">' + esc(c.name) + '</h1><button class="btn sm" id="colEdit">' + D().ICON.edit + ' Edit</button><button class="btn sm" id="colReport">' + D().ICON.export + ' Collection report</button><button class="btn sm danger" id="colDel">' + D().ICON.trash + ' Delete</button></div>' +
+      '<div style="display:flex;gap:12px;align-items:center;margin-top:10px"><span class="colsw" style="width:18px;height:18px;background:' + esc(c.color) + '"></span><h1 style="flex:1">' + esc(c.name) + '</h1><button class="btn sm" id="colEdit">' + D().ICON.edit + ' Edit</button><button class="btn sm" id="colReport">' + D().ICON.export + ' Collection report</button><button class="btn sm" id="colShare">' + D().ICON.copy + ' Share as file</button><button class="btn sm danger" id="colDel">' + D().ICON.trash + ' Delete</button></div>' +
       (c.description ? '<p>' + esc(c.description) + '</p>' : '') + '<p class="small muted">Private collection · ' + items.length + ' place' + (items.length === 1 ? '' : 's') + ' · created ' + D().ago(c.createdAt) + '</p>' +
       '<label class="field"><span>Collection notes</span><textarea id="colNotes">' + esc(c.notes || '') + '</textarea></label>' +
       (items.length ? '<div class="scroll"><table class="tbl"><thead><tr><th>Name</th><th>Status</th><th>Access</th><th>My notes</th><th></th></tr></thead><tbody>' + items.map((i) => '<tr><td><a href="#" data-item="' + esc(i.id) + '">' + esc(i.snapshot.name) + '</a><br><span class="small muted">' + esc(i.snapshot.area || '') + '</span></td><td>' + esc(i.snapshot.status.label) + '<br><span class="small muted">' + esc(i.snapshot.status.confidence) + '</span></td><td>' + esc(i.snapshot.access.label) + '</td><td class="small">' + esc((i.notes || '').slice(0, 120)) + '</td><td><button class="btn sm ghost" data-rm="' + esc(i.id) + '">Remove</button></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty"><p>Add places from any dossier with “Add to collection”.</p></div>') + '</div>';
@@ -4277,6 +4420,11 @@ details summary { cursor: pointer; color: var(--ink2); }
     v.querySelector('#colEdit').addEventListener('click', () => {
       const dd = D().dialog('Edit collection', '<label class="field"><span>Name</span><input type="text" id="en" value="' + esc(c.name) + '"></label><label class="field"><span>Description</span><textarea id="ed">' + esc(c.description) + '</textarea></label><label class="field"><span>Colour</span><input type="color" id="ec" value="' + esc(c.color) + '" style="width:64px;height:36px;border:0;background:none"></label>', '<button class="btn primary" data-ok>Save</button>');
       dd.el.querySelector('[data-ok]').addEventListener('click', () => { R.store.updateCollection(c.id, { name: dd.el.querySelector('#en').value.trim() || c.name, description: dd.el.querySelector('#ed').value.trim(), color: dd.el.querySelector('#ec').value }); dd.close(); W.collection(R.store.data().collections[c.id]); });
+    });
+    v.querySelector('#colShare').addEventListener('click', () => {
+      const dd = D().dialog('Share “' + c.name + '” as a file', '<p class="small">Creates a RELIC collection file you can send to someone; they import it in their Library. It contains the saved dossiers (sources, assessments and dates as retrieved). Nothing is uploaded by RELIC.</p><div class="checks"><label><input type="checkbox" id="shNotes"> Include my private notes and tags</label></div><p class="small muted">Generalised locations stay generalised and their links stay withheld.</p>', '<button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>' + D().ICON.export + ' Save file</button>');
+      dd.el.querySelector('[data-no]').addEventListener('click', () => dd.close());
+      dd.el.querySelector('[data-yes]').addEventListener('click', () => { const txt = R.share.build(c, items, { includeNotes: dd.el.querySelector('#shNotes').checked }); D().download(D().safeFile('RELIC collection ' + c.name) + '.relic.json', txt, 'application/json'); dd.close(); });
     });
     v.querySelector('#colReport').addEventListener('click', () => {
       const md = R.report.collectionMarkdown(c, items); const name = D().safeFile('RELIC collection ' + c.name);
@@ -4323,7 +4471,7 @@ details summary { cursor: pointer; color: var(--ink2); }
       '<div class="toolbar"><input type="search" id="setQ" placeholder="Search settings" aria-label="Search settings"></div>' +
       '<section class="card" data-s="general units radius depth"><h3>General</h3><div class="field"><span>Units</span>' + sel('sUnits', [['mi', 'Miles'], ['km', 'Kilometres']], st.units) + '</div><div class="field"><span>Default search radius</span>' + sel('sRadius', [1, 3, 5, 10, 25, 50].map((r) => [r, r + ' ' + st.units]), st.defaultRadius) + '</div><div class="field"><span>Default research depth</span>' + sel('sDepth', [['quick', 'Quick discovery'], ['deep', 'Deep research (adds brownfield land registers)']], st.defaultMode) + '</div><div class="field"><span>Date format</span>' + sel('sDateFmt', [['long', '4 Dec 2026'], ['iso', '2026-12-04']], st.dateFormat || 'long') + '</div></section>' +
       '<section class="card" data-s="appearance theme density font motion" style="margin-top:14px"><h3>Appearance</h3><div class="field"><span>Theme</span>' + sel('sTheme', [['dark', 'Relic (dark)'], ['light', 'Parchment (light)'], ['contrast', 'High contrast']], st.theme || 'dark') + '</div><div class="field"><span>Interface density</span>' + sel('sDensity', [['comfortable', 'Comfortable'], ['compact', 'Compact']], st.density) + '</div><div class="field"><span>Text size</span>' + sel('sFont', [['normal', 'Standard'], ['large', 'Large']], st.fontSize || 'normal') + '</div><div class="checks"><label><input type="checkbox" id="sMotion"' + (st.reducedMotion ? ' checked' : '') + '> Reduce motion (your system preference is also respected)</label></div></section>' +
-      '<section class="card" data-s="maps style maptiler nls historic key" style="margin-top:14px"><h3>Maps</h3><div class="field"><span>Default map style</span>' + sel('sStyle', R.mapstyles.STYLES.map((s) => [s.id, s.label]), st.mapStyle) + '</div><label class="field"><span>MapTiler API key (for NLS historic maps in Time Machine)</span><input type="password" id="sKey" value="' + esc(R.store.secret('maptiler')) + '" autocomplete="off" placeholder="Paste your key"><span class="hint">Free for non-commercial use up to 100,000 tiles a month at maptiler.com. ' + (R.desktop && R.desktop.active ? 'Stored in Windows Credential Manager.' : 'In the browser build the key is kept in this device\'s local storage; the desktop app stores it in Windows Credential Manager.') + '</span></label></section>' +
+      '<section class="card" data-s="maps style maptiler nls historic key" style="margin-top:14px"><h3>Maps</h3><div class="field"><span>Default map style</span>' + sel('sStyle', R.mapstyles.STYLES.map((s) => [s.id, s.label]), st.mapStyle) + '</div><label class="field"><span>MapTiler API key (NLS historic maps in Time Machine, Satellite and Topographic styles)</span><input type="password" id="sKey" value="' + esc(R.store.secret('maptiler')) + '" autocomplete="off" placeholder="Paste your key"><span class="hint">Free for non-commercial use up to 100,000 tiles a month at maptiler.com. ' + (R.desktop && R.desktop.active ? 'Stored in Windows Credential Manager.' : 'In the browser build the key is kept in this device\'s local storage; the desktop app stores it in Windows Credential Manager.') + '</span></label></section>' +
       '<section class="card" data-s="research sources enable disable" style="margin-top:14px"><h3>Research sources</h3><p class="small muted">Turn off sources you do not want queried. Turned-off sources show as “Disabled” in coverage.</p><div class="checks">' + R.connectors.list().map((c) => '<label><input type="checkbox" data-src="' + c.id + '"' + (disabled.has(c.id) ? '' : ' checked') + '> ' + esc(c.name) + ' <span class="small muted">(' + esc(c.coverage.length === 4 ? 'UK' : c.coverage.join(', ')) + ')</span></label>').join('') + '</div></section>' +
       '<section class="card" data-s="storage backup export import clear data" style="margin-top:14px"><h3>Storage and backup</h3><p class="small">RELIC data on this device: about ' + kb + ' KB' + (R.store.persistent ? '' : ' (<b>local storage unavailable: data is lost when RELIC closes</b>)') + '.</p><div class="toolbar"><button class="btn sm" id="sExport">' + D().ICON.export + ' Export all data</button><label class="btn sm">Import data<input type="file" id="sImport" accept=".json,application/json" hidden></label><button class="btn sm danger" id="sClear">' + D().ICON.trash + ' Clear all data</button></div><p class="small muted">A backup copy is kept automatically before any import, upgrade or clear.</p></section>' +
       '<section class="card" data-s="privacy analytics account local-only offline network" style="margin-top:14px"><h3>Privacy and network</h3><p class="small">No account, no analytics, no tracking. Saved places, notes, journal, permissions and collections never leave this device unless you export them. Searches go directly from your computer to each public source listed under Sources; those providers see your IP address as with any website.</p><div class="checks"><label><input type="checkbox" id="sLocal"' + (st.localOnly ? ' checked' : '') + '> Local-only mode: do not contact any online source (library, journal and cached results still work)</label></div></section>' +
@@ -4341,7 +4489,7 @@ details summary { cursor: pointer; color: var(--ink2); }
     bind('sDensity', 'density', () => { A().applyAppearance(); });
     bind('sFont', 'fontSize', () => { A().applyAppearance(); });
     bind('sMotion', 'reducedMotion', () => A().applyAppearance());
-    bind('sStyle', 'mapStyle', (s) => R.mapview.setStyle(s));
+    bind('sStyle', 'mapStyle', (s) => { if (R.mapview.setStyle(s) === false) { R.store.setting('mapStyle', 'relic-dark'); W.settings(); } });
     bind('sDateFmt', 'dateFormat', (f) => { U().dateStyle = f; });
     bind('sLocal', 'localOnly', () => { A().netState(); D().toast(R.store.setting('localOnly') ? 'Local-only mode on: RELIC will not contact online sources.' : 'Local-only mode off.'); });
     bind('sWatch', 'watchAuto');
@@ -5135,6 +5283,7 @@ details summary { cursor: pointer; color: var(--ink2); }
     const typing = /input|textarea|select/i.test(document.activeElement.tagName);
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); A.palette(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); $('#railToggle').click(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 't') { e.preventDefault(); A.go('discover'); A.tabs.add(); return; }
     if (e.key === '/' && !typing) { e.preventDefault(); $('#q').focus(); return; }
     if (e.key === 'Escape') {
       if (R.mapview.toolMode()) { R.mapview.cancelTool(); A.hint(null); if (S.areaMode === 'polygon' && !S.drawn) { S.areaMode = 'auto'; A.renderTopbar(); } return; }
@@ -5216,12 +5365,64 @@ details summary { cursor: pointer; color: var(--ink2); }
     job.promise.then((j) => {
       S.running = null; A.scanButton(false);
       S.job = j; S.entities = j.entities; S.articles = j.articles; S.records = j._records || [];
+      A.tabs.upsert();
       A.refresh(true);
       const failed = Object.values(j.sources).filter((s) => s.state === 'failed');
       R.ui && R.ui.sound && R.ui.sound('done');
       D().toast(j.entities.length + ' locations from ' + Object.values(j.sources).filter((s) => s.state === 'ok').length + ' sources' + (failed.length ? ' · ' + failed.length + ' source' + (failed.length > 1 ? 's' : '') + ' failed (see Sources)' : '') + (j.cancelled ? ' · cancelled, partial results kept' : ''), failed.length ? 'warn' : '');
     }).catch((e) => { S.running = null; A.scanButton(false); D().toast('Research failed: ' + e.message, 'err', 8000); });
   };
+  /* Research tabs: several result sets open at once (kept in memory; the active one is cached). */
+  S.tabs = []; S.activeTab = null;
+  A.tabs = {
+    MAX: 8,
+    upsert: () => {
+      if (!S.job) return;
+      let t = S.tabs.find((x) => x.id === S.activeTab);
+      if (!t) { t = { id: R.util.uid('tab') }; S.tabs.push(t); if (S.tabs.length > A.tabs.MAX) S.tabs.shift(); S.activeTab = t.id; }
+      Object.assign(t, { label: S.job.area.label, job: S.job, entities: S.entities, articles: S.articles, records: S.records, cached: S.cached, cats: Array.from(S.filters.cats), blank: false });
+      A.tabs.render();
+    },
+    add: () => {
+      if (S.running) { D().toast('Wait for the current research to finish, or cancel it, before opening a new tab.'); return; }
+      if (S.tabs.length >= A.tabs.MAX) { D().toast('Up to ' + A.tabs.MAX + ' research tabs. Close one first.', 'warn'); return; }
+      const t = { id: R.util.uid('tab'), label: 'New research', blank: true };
+      S.tabs.push(t); A.tabs.select(t.id);
+      $('#q').value = ''; $('#q').focus();
+    },
+    select: (id) => {
+      if (S.running) { D().toast('Research is running in this tab. Cancel it to switch.', 'warn'); return; }
+      const t = S.tabs.find((x) => x.id === id); if (!t) return;
+      S.activeTab = id;
+      A.closeEntity(true);
+      S.job = t.job || null; S.entities = t.entities || []; S.articles = t.articles || []; S.records = t.records || []; S.cached = t.cached || null;
+      S.filters.cats = new Set(t.cats || []);
+      $('#cachedBanner').hidden = !S.cached;
+      R.mapview.setArea(S.job ? S.job.area.geometry : null);
+      A.renderFilters(); A.refresh(!!S.job);
+      if (S.job) { A.renderActivity(S.job); $('#q').value = S.job.area.label; A.snapshot(S.job, S.cached || S.job.finishedAt); }
+      A.tabs.render();
+      A.persistSession();
+    },
+    close: (id) => {
+      const i = S.tabs.findIndex((x) => x.id === id); if (i < 0) return;
+      if (S.running && id === S.activeTab) { D().toast('Cancel the running research before closing its tab.', 'warn'); return; }
+      S.tabs.splice(i, 1);
+      if (id === S.activeTab) { if (S.tabs.length) A.tabs.select(S.tabs[Math.max(0, i - 1)].id); else { S.activeTab = null; S.job = null; S.entities = []; S.articles = []; S.records = []; S.cached = null; $('#cachedBanner').hidden = true; R.mapview.setArea(null); A.refresh(false); } }
+      A.tabs.render();
+    },
+    render: () => {
+      const el = $('#rtabs'); if (!el) return;
+      if (!S.tabs.length) { el.hidden = true; el.innerHTML = ''; return; }
+      el.hidden = false;
+      el.innerHTML = S.tabs.map((t) => '<div class="rtab" role="presentation"><button role="tab" aria-selected="' + (t.id === S.activeTab) + '" data-tab="' + esc(t.id) + '" title="' + esc(t.blank ? 'Empty tab: search an area' : t.label + ' · ' + (t.entities || []).length + ' locations' + (t.cached ? ' · cached' : '')) + '">' + esc(t.label) + (t.blank ? '' : ' <span class="n">' + (t.entities || []).length + '</span>') + '</button><button class="x" data-close="' + esc(t.id) + '" aria-label="Close tab ' + esc(t.label) + '">' + D().ICON.close + '</button></div>').join('') +
+        '<button class="rtab-add" id="tabAdd" title="New research tab (Ctrl+Alt+T)" aria-label="New research tab">' + D().ICON.plus + '</button>';
+      el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => A.tabs.select(b.dataset.tab)));
+      el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); A.tabs.close(b.dataset.close); }));
+      el.querySelector('#tabAdd').addEventListener('click', A.tabs.add);
+    }
+  };
+
   A.scanButton = (running) => { const b = $('#scanBtn'); b.innerHTML = running ? D().ICON.stop + ' <span>Cancel</span>' : D().ICON.search + ' <span>Scan</span>'; b.classList.toggle('primary', !running); };
 
   A.saveJob = (job) => {
@@ -5229,9 +5430,9 @@ details summary { cursor: pointer; color: var(--ink2); }
     R.store.addSearch({ label: area.label, description: area.description, at: job.finishedAt, count: job.entities.length, candidate: area.candidate, mode: area.mode, radiusKm: area.radiusKm, geometry: area.mode === 'polygon' || area.mode === 'view' ? area.geometry : null, depth: job.params.mode, cats: job.params.categories });
     A.snapshot(job);
   };
-  A.snapshot = (job) => {
+  A.snapshot = (job, savedAt) => {
     const plain = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k === 'cancel' || k === 'promise' || k === 'basis' || k === '_records' ? undefined : v)));
-    const snap = { savedAt: new Date().toISOString(), job: plain(Object.assign({}, job, { entities: undefined, articles: undefined })), entities: plain(job.entities), articles: plain(job.articles) };
+    const snap = { savedAt: savedAt || job.finishedAt || new Date().toISOString(), job: plain(Object.assign({}, job, { entities: undefined, articles: undefined })), entities: plain(job.entities), articles: plain(job.articles) };
     if (!R.store.saveSnapshot(snap)) D().toast('Results are too large to cache on this device; they are still shown now.', 'warn');
   };
 
@@ -5246,6 +5447,7 @@ details summary { cursor: pointer; color: var(--ink2); }
       $('#cachedText').textContent = 'Showing cached results for ' + snap.job.area.label + ' from ' + D().ago(snap.savedAt) + '. Live sources were not re-queried.';
       $('#rescan').onclick = () => { const c = snap.job.area.candidate; $('#q').value = snap.job.area.label; A.runArea(R.geocode.makeArea(c, { mode: snap.job.area.mode, radiusKm: snap.job.area.radiusKm, bounds: snap.job.area.bbox, polygon: snap.job.area.geometry, units: S.units })); };
       A.renderFilters(); A.refresh(false); A.renderActivity(snap.job);
+      A.tabs.upsert();
       if (R.mapview.available) { const fitNow = () => R.mapview.fit(snap.job.area.bbox); if (R.mapview.map.loaded()) fitNow(); else R.mapview.map.once('load', fitNow); }
       $('#activity').classList.add('closed');
     }
@@ -5266,7 +5468,7 @@ details summary { cursor: pointer; color: var(--ink2); }
     const running = srcs.filter((s) => s.state === 'running').length;
     $('#actTitle').innerHTML = job.finishedAt ? '<b>' + esc(job.area.label) + '</b> · ' + (job.counts ? job.counts.entities : 0) + ' locations · ' + srcs.filter((s) => s.state === 'ok').length + ' sources with results' + (srcs.some((s) => s.state === 'failed') ? ' · <span style="color:var(--danger)">' + srcs.filter((s) => s.state === 'failed').length + ' failed</span>' : '') + (job.cancelled ? ' · cancelled' : '') : '<b>Researching ' + esc(job.area.label) + '</b> · ' + (running ? running + ' source' + (running > 1 ? 's' : '') + ' searching' : esc((st.find((s) => s.state === 'running') || {}).label || 'Working'));
     $('#actBar').style.width = Math.round(done / st.length * 100) + '%';
-    $('#stages').innerHTML = st.map((s) => '<li><span class="dot ' + s.state + '"></span><span><span class="l">' + esc(s.label) + '</span><span class="x">' + esc(s.detail || (s.state === 'pending' ? 'Waiting' : '')) + '</span></span></li>').join('');
+    $('#stages').innerHTML = st.map((s) => '<li><span class="dot ' + s.state + '"></span><span><span class="l">' + esc(s.label) + (s.ms != null && s.ms >= 50 ? ' · ' + U().fmtMs(s.ms) : '') + '</span><span class="x">' + esc(s.detail || (s.state === 'pending' ? 'Waiting' : '')) + '</span></span></li>').join('');
     $('#srcs').innerHTML = srcs.map((s) => '<li><span class="dot ' + s.state + '"></span><span><span class="l">' + esc(s.name) + ' — ' + esc(s.stateLabel || s.state) + (s.count != null ? ' (' + s.count + ')' : '') + (s.ms != null ? ' · ' + U().fmtMs(s.ms) : '') + '</span><span class="x">' + esc(s.error || s.note || '') + '</span></span></li>').join('');
     if (S.view === 'sources') R.views.sources();
   };
@@ -5512,7 +5714,7 @@ details summary { cursor: pointer; color: var(--ink2); }
     };
     $('#tStyle').addEventListener('click', (ev) => {
       const cur = R.store.setting('mapStyle');
-      pop(ev.currentTarget, '<h3>Map style</h3>' + R.mapstyles.STYLES.map((s) => '<button class="opt" role="menuitemradio" aria-checked="' + (s.id === cur) + '" data-s="' + s.id + '">' + esc(s.label) + '</button>').join('') + '<p class="small muted" style="margin:6px 8px 0">Historic maps: Time Machine. Satellite and terrain need a licensed provider and are not included.</p>', (p) => p.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { R.store.setting('mapStyle', b.dataset.s); R.mapview.setStyle(b.dataset.s); p.remove(); })));
+      pop(ev.currentTarget, '<h3>Map style</h3>' + R.mapstyles.STYLES.map((s) => '<button class="opt" role="menuitemradio" aria-checked="' + (s.id === cur) + '" data-s="' + s.id + '">' + esc(s.label) + (s.needsKey && !R.store.secret('maptiler') ? ' <span class="small muted">· needs your key</span>' : '') + '</button>').join('') + '<p class="small muted" style="margin:6px 8px 0">Historic maps: Time Machine. Satellite and Topographic use MapTiler with your own key (Settings → Maps).</p>', (p) => p.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { if (R.mapview.setStyle(b.dataset.s) !== false) R.store.setting('mapStyle', b.dataset.s); p.remove(); })));
     });
     $('#tLayers').addEventListener('click', (ev) => {
       const hidden = new Set(R.store.setting('hiddenMarkers') || []);
@@ -5545,6 +5747,7 @@ details summary { cursor: pointer; color: var(--ink2); }
     const nav = [['home', 'Home'], ['discover', 'Discover map'], ['news', 'News'], ['time', 'Time Machine'], ['library', 'Library'], ['explorer', 'Explorer: journal, permissions, plans'], ['sources', 'Sources and coverage'], ['settings', 'Settings']].map(([v, l]) => ({ label: 'Go to ' + l, k: 'Navigate', run: () => A.go(v) }));
     const acts = [
       { label: 'New search', k: 'Action', run: () => { $('#q').focus(); $('#q').select(); } },
+      { label: 'New research tab', k: 'Action', run: () => { A.go('discover'); A.tabs.add(); } },
       { label: 'Ask RELIC about the results or the open place', k: 'Action', run: () => R.assistantUI.open(S.selectedId ? A.findEntity(S.selectedId) : null) },
       { label: 'Area Watch: followed areas', k: 'Action', run: () => { R.explorerUI.tab = 'watch'; A.go('explorer'); } },
       { label: 'New journal entry', k: 'Action', run: () => R.explorerUI.journalDialog(null) },
@@ -5555,7 +5758,7 @@ details summary { cursor: pointer; color: var(--ink2); }
       { label: 'Draw a search area', k: 'Map', run: () => { S.areaMode = 'polygon'; A.renderTopbar(); A.startDraw(); } },
       { label: 'Search the current map view', k: 'Map', run: () => { S.areaMode = 'view'; A.renderTopbar(); A.search(''); } },
       { label: 'Toggle Deep research mode', k: 'Setting', run: () => { S.mode = S.mode === 'deep' ? 'quick' : 'deep'; A.renderTopbar(); D().toast(S.mode === 'deep' ? 'Deep research on' : 'Quick discovery on'); } }
-    ].concat(R.mapstyles.STYLES.map((s) => ({ label: 'Map style: ' + s.label, k: 'Map', run: () => { R.store.setting('mapStyle', s.id); R.mapview.setStyle(s.id); } })));
+    ].concat(R.mapstyles.STYLES.map((s) => ({ label: 'Map style: ' + s.label, k: 'Map', run: () => { if (R.mapview.setStyle(s.id) !== false) R.store.setting('mapStyle', s.id); } })));
     const saved = Object.values(R.store.data().library).map((it) => ({ label: it.snapshot.name, k: 'Saved', run: () => A.openEntity(it.id, true) }));
     const results = S.entities.slice(0, 400).map((e) => ({ label: e.name, k: 'Result', run: () => A.openEntity(e.id, true) }));
     const recent = R.store.data().searches.map((s) => ({ label: 'Search again: ' + s.label, k: 'Recent', run: () => { $('#q').value = s.label; A.runArea(R.geocode.makeArea(s.candidate, { mode: s.mode, radiusKm: s.radiusKm, polygon: s.geometry, bounds: s.geometry ? R.geo.bboxOfGeometry(s.geometry) : null, units: S.units })); } }));

@@ -27,7 +27,14 @@
     };
     P.STAGES.forEach(([id, label]) => { job.stages[id] = { id, label, state: 'pending', detail: '' }; });
     const emit = () => hooks && hooks.onUpdate && hooks.onUpdate(job);
-    const stage = (id, state, detail) => { Object.assign(job.stages[id], { state, detail: detail == null ? job.stages[id].detail : detail, at: Date.now() }); emit(); };
+    let lastEnd = Date.now();
+    const stage = (id, state, detail) => {
+      const s = job.stages[id], now = Date.now();
+      if (state === 'running' && !s.startedAt) s.startedAt = now;
+      if (/done|skipped|error|cancelled/.test(state)) { s.ms = now - (s.startedAt || lastEnd); lastEnd = now; }
+      Object.assign(s, { state, detail: detail == null ? s.detail : detail, at: now });
+      emit();
+    };
     job.cancel = () => { job.cancelled = true; ctrl.abort(); };
 
     job.promise = (async () => {

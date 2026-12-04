@@ -1,0 +1,408 @@
+{
+ "app": "RELIC",
+ "kind": "relic-collection",
+ "version": 1,
+ "exportedAt": "2026-12-04T13:31:10.124Z",
+ "notice": "Shared from RELIC. Records are as retrieved on the dates shown and may be out of date. Status and history are never permission to visit.",
+ "collection": {
+  "name": "Synthetic test collection",
+  "description": "",
+  "color": "#c4ad78",
+  "notes": ""
+ },
+ "items": [
+  {
+   "snapshot": {
+    "id": "wikidata:Q999000101",
+    "name": "Synthetown Carpet Works",
+    "altNames": [
+     {
+      "name": "Synthetown Carpet Works (synthetic)",
+      "source": "OpenStreetMap"
+     }
+    ],
+    "kind": "structure",
+    "lat": 52.3902,
+    "lon": -2.2552,
+    "precision": "exact",
+    "categories": [
+     "industrial"
+    ],
+    "ids": {
+     "wikidata": "Q999000101",
+     "nhle": "9999001"
+    },
+    "records": [
+     {
+      "id": "osm:way/2",
+      "source": "osm",
+      "sourceName": "OpenStreetMap",
+      "sourceType": "open-data-community",
+      "name": "Synthetown Carpet Works (synthetic)",
+      "url": "https://www.openstreetmap.org/way/2",
+      "licence": "ODbL 1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "retrievedAt": "2026-12-04T13:31:06.848Z",
+      "sourceDate": "2023-02-01",
+      "details": [
+       [
+        "Lifecycle",
+        "abandoned:building=industrial, abandoned:man_made=works"
+       ],
+       [
+        "abandoned:building",
+        "industrial"
+       ],
+       [
+        "abandoned:man_made",
+        "works"
+       ],
+       [
+        "name",
+        "Synthetown Carpet Works (synthetic)"
+       ],
+       [
+        "wikidata",
+        "Q999000101"
+       ],
+       [
+        "Last edited in OSM",
+        "2023-02-01"
+       ]
+      ],
+      "lat": 52.39,
+      "lon": -2.255,
+      "precision": "centroid"
+     },
+     {
+      "id": "nhle:9999001",
+      "source": "nhle",
+      "sourceName": "Historic England (NHLE)",
+      "sourceType": "official-register",
+      "name": "SYNTHETOWN CARPET WORKS",
+      "url": "https://example.invalid/nhle/9999001",
+      "licence": "OGL v3.0",
+      "attribution": "© Historic England 2026. Contains Ordnance Survey data © Crown copyright and database right 2026. Released under OGL.",
+      "retrievedAt": "2026-12-04T13:31:06.865Z",
+      "sourceDate": "2020-09-13",
+      "details": [
+       [
+        "List entry",
+        "9999001"
+       ],
+       [
+        "Grade",
+        "II"
+       ],
+       [
+        "First listed",
+        "1 Jan 1960"
+       ],
+       [
+        "Note",
+        "Listing records special interest. It says nothing about current use, vacancy or access."
+       ]
+      ],
+      "lat": 52.3902,
+      "lon": -2.2552,
+      "precision": "exact"
+     },
+     {
+      "id": "har:syn-har-1",
+      "source": "har",
+      "sourceName": "Heritage at Risk Register 2026",
+      "sourceType": "official-register",
+      "name": "Synthetown Carpet Works",
+      "url": "https://example.invalid/har/1",
+      "licence": "OGL v3.0",
+      "attribution": "© Historic England 2026. Heritage at Risk Register. Released under OGL.",
+      "retrievedAt": "2026-12-04T13:31:06.882Z",
+      "sourceDate": "2026",
+      "details": [
+       [
+        "Heritage category",
+        "Listed Building"
+       ],
+       [
+        "Assessment method",
+        "Condition"
+       ],
+       [
+        "Important",
+        "Inclusion shows heritage concern. It is not evidence of abandonment or access; some entries are occupied or in use."
+       ]
+      ],
+      "lat": 52.3902,
+      "lon": -2.2552,
+      "precision": "exact"
+     },
+     {
+      "id": "wikidata:Q999000101",
+      "source": "wikidata",
+      "sourceName": "Wikidata",
+      "sourceType": "structured-knowledge",
+      "name": "Synthetown Carpet Works",
+      "url": "https://www.wikidata.org/wiki/Q999000101",
+      "licence": "CC0 1.0",
+      "attribution": "Wikidata (CC0)",
+      "retrievedAt": "2026-12-04T13:31:07.230Z",
+      "details": [
+       [
+        "Classes",
+        "factory, carpet mill"
+       ],
+       [
+        "State of use",
+        "abandone"
+       ],
+       [
+        "Heritage designation",
+        "Grade II listed building"
+       ]
+      ],
+      "lat": 52.3901,
+      "lon": -2.2551,
+      "precision": "centroid"
+     }
+    ],
+    "associations": [
+     {
+      "a": "osm:way/2",
+      "b": "wikidata:Q999000101",
+      "reason": "Shared Wikidata item (Q999000101)",
+      "strength": "strong"
+     },
+     {
+      "a": "nhle:9999001",
+      "b": "har:syn-har-1",
+      "reason": "Shared National Heritage List for England entry (9999001)",
+      "strength": "strong"
+     },
+     {
+      "a": "nhle:9999001",
+      "b": "wikidata:Q999000101",
+      "reason": "Shared National Heritage List for England entry (9999001)",
+      "strength": "strong"
+     }
+    ],
+    "claims": [
+     {
+      "sourceId": "osm:way/2",
+      "source": "osm",
+      "sourceName": "OpenStreetMap",
+      "sourceType": "open-data-community",
+      "weight": 2,
+      "group": "osm",
+      "url": "https://www.openstreetmap.org/way/2",
+      "kind": "status",
+      "value": "reported-derelict",
+      "subject": "structure",
+      "date": "2023-02-01",
+      "dateKind": "source-updated",
+      "text": "OSM mappers record this feature as abandoned: not maintained and in a decayed state. This says nothing about ownership, security or safety.",
+      "tags": [
+       "abandoned:building=industrial",
+       "abandoned:man_made=works"
+      ]
+     },
+     {
+      "sourceId": "wikidata:Q999000101",
+      "source": "wikidata",
+      "sourceName": "Wikidata",
+      "sourceType": "structured-knowledge",
+      "weight": 2,
+      "group": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q999000101",
+      "kind": "status",
+      "value": "reported-derelict",
+      "subject": "structure",
+      "date": null,
+      "dateKind": null,
+      "text": "Wikidata state of use: abandone (no start date given)"
+     }
+    ],
+    "events": [
+     {
+      "sourceId": "wikidata:Q999000101",
+      "sourceName": "Wikidata",
+      "group": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q999000101",
+      "quality": "Structured open data",
+      "date": "1879",
+      "type": "construction",
+      "label": "Inception (Wikidata P571)"
+     },
+     {
+      "sourceId": "nhle:9999001",
+      "sourceName": "Historic England (NHLE)",
+      "group": "nhle",
+      "url": "https://example.invalid/nhle/9999001",
+      "quality": "Official record",
+      "date": "1960-01-01",
+      "type": "designation",
+      "label": "Listed at Grade II (NHLE 9999001)"
+     },
+     {
+      "sourceId": "har:syn-har-1",
+      "sourceName": "Heritage at Risk Register 2026",
+      "group": "har",
+      "url": "https://example.invalid/har/1",
+      "quality": "Official record",
+      "date": "2026",
+      "type": "heritage-at-risk",
+      "label": "On the Heritage at Risk Register 2026 (Listed Building)"
+     },
+     {
+      "date": "2025-11-01",
+      "type": "renovation",
+      "label": "Restoration / renovation (planned or announced)",
+      "text": "Plans to restore Synthetown Carpet Works approved",
+      "sourceId": "gdelt:https://example.invalid/news/2",
+      "sourceName": "synthetic-gazette.invalid",
+      "group": "news:approved carpet plans restore synthetown works",
+      "url": "https://example.invalid/news/2",
+      "quality": "News report (headline match, limited identity)"
+     }
+    ],
+    "designations": [
+     {
+      "sourceId": "nhle:9999001",
+      "sourceName": "Historic England (NHLE)",
+      "label": "Listed building",
+      "grade": "Grade II",
+      "date": "1960-01-01",
+      "ref": "9999001"
+     },
+     {
+      "sourceId": "har:syn-har-1",
+      "sourceName": "Heritage at Risk Register 2026",
+      "label": "Heritage at Risk Register 2026",
+      "grade": "Listed Building"
+     },
+     {
+      "sourceId": "wikidata:Q999000101",
+      "sourceName": "Wikidata",
+      "label": "Grade II listed building"
+     }
+    ],
+    "links": [
+     {
+      "label": "OpenStreetMap: way 2",
+      "url": "https://www.openstreetmap.org/way/2",
+      "withheld": false
+     },
+     {
+      "label": "Historic England (NHLE): List entry 9999001",
+      "url": "https://example.invalid/nhle/9999001",
+      "withheld": false
+     },
+     {
+      "label": "Heritage at Risk Register 2026: Register entry",
+      "url": "https://example.invalid/har/1",
+      "withheld": false
+     },
+     {
+      "label": "Wikidata: Q999000101",
+      "url": "https://www.wikidata.org/wiki/Q999000101",
+      "withheld": false
+     }
+    ],
+    "wikipedia": null,
+    "image": null,
+    "description": "SYNTHETIC FIXTURE",
+    "status": {
+     "key": "reported-derelict",
+     "label": "Reported derelict",
+     "confidence": "Strong evidence",
+     "note": ""
+    },
+    "access": {
+     "key": "unknown",
+     "label": "Access status unknown",
+     "confidence": "Insufficient information",
+     "note": "No source establishes authorised public access. Building condition is never used to infer access."
+    },
+    "assessments": {
+     "identity": {
+      "confidence": "Strong evidence",
+      "note": "4 records associated"
+     },
+     "history": {
+      "confidence": "Strong evidence",
+      "sources": 4
+     },
+     "status": {
+      "confidence": "Strong evidence"
+     },
+     "access": {
+      "confidence": "Insufficient information"
+     },
+     "freshness": {
+      "label": "Recent (under a year)",
+      "confidence": "Strong evidence",
+      "newest": "2026",
+      "ageYears": 0.5
+     }
+    },
+    "marker": "verify",
+    "sensitivity": {
+     "level": "ok",
+     "reason": null
+    },
+    "related": [],
+    "articles": [
+     {
+      "matchReason": "Headline mentions \"synthetown\" and \"carpet\" and \"works\"",
+      "id": "gdelt:https://example.invalid/news/2",
+      "title": "Plans to restore Synthetown Carpet Works approved",
+      "url": "https://example.invalid/news/2",
+      "publisher": "synthetic-gazette.invalid",
+      "seendate": "20251101T090000Z",
+      "sourcecountry": "United Kingdom",
+      "retrievedAt": "2026-12-04T13:31:06.878Z",
+      "classification": {
+       "types": [
+        {
+         "type": "renovation",
+         "tense": "future",
+         "word": "restore"
+        },
+        {
+         "type": "planning-approved",
+         "tense": "past",
+         "word": "Plans to restore Synthetown Carpet Works approved"
+        }
+       ],
+       "primary": "renovation",
+       "label": "Restoration / renovation (planned or announced)",
+       "tense": "future",
+       "status": null,
+       "subject": "structure",
+       "date": "2025-11-01",
+       "note": ""
+      },
+      "area": "Synthetown",
+      "place": "Synthetown"
+     }
+    ],
+    "nation": "England",
+    "area": "Synthetown",
+    "rank": 15.7,
+    "earliestYear": 1879,
+    "base": {
+     "building": "industrial",
+     "man_made": "works"
+    },
+    "flags": {
+     "minor": false,
+     "dwelling": false,
+     "military": false,
+     "infrastructure": false
+    }
+   },
+   "savedAt": "2026-12-04T13:31:07.725Z",
+   "notes": "",
+   "tags": []
+  }
+ ]
+}

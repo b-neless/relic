@@ -69,7 +69,7 @@
     styleId = (opts && opts.style) || styleId; units = (opts && opts.units) || units;
     if (typeof maplibregl === 'undefined') { V.available = false; return false; }
     try {
-      V.map = new maplibregl.Map({ container, style: R.mapstyles.build(styleId), center: [-2.6, 54.3], zoom: 5.1, attributionControl: false, dragRotate: true, pitchWithRotate: false, maxPitch: 0, hash: false });
+      V.map = new maplibregl.Map({ container, style: V.styleFor(styleId) || R.mapstyles.build('relic-dark'), center: [-2.6, 54.3], zoom: 5.1, attributionControl: false, dragRotate: true, pitchWithRotate: false, maxPitch: 0, hash: false });
     } catch (e) { V.available = false; V.error = e.message; return false; }
     V.available = true;
     const map = V.map;
@@ -106,7 +106,15 @@
   };
 
   V.useFallback = () => { if (!V.map) return; V.map.setStyle(Object.assign(R.mapstyles.rasterFallback(), { glyphs: R.mapstyles.GLYPHS })); };
-  V.setStyle = (id) => { styleId = id; if (V.map) { V.fallback = false; V.map.setStyle(R.mapstyles.build(id)); } };
+  V.styleFor = (id) => {
+    if (R.mapstyles.needsKey(id)) { const key = R.store.secret('maptiler'); if (key) return R.mapstyles.keyedStyle(id, key); return null; }
+    return R.mapstyles.build(id);
+  };
+  V.setStyle = (id) => {
+    const st = V.styleFor(id);
+    if (!st) { R.dom.toast('Satellite and Topographic use MapTiler imagery with your own free key. Add it in Settings → Maps.', 'warn', 7000); return false; }
+    styleId = id; if (V.map) { V.fallback = false; V.map.setStyle(st); } return true;
+  };
   V.setUnits = (u) => { units = u; if (V.scale) V.scale.setUnit(u === 'km' ? 'metric' : 'imperial'); };
   V.on = (ev, fn) => handlers[ev].push(fn);
 

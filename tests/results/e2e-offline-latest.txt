@@ -26,6 +26,11 @@ PASS | Local model received only the cited notes, with the data-not-instructions
 PASS | Correction needing evidence is refused without a source | 
 PASS | Correction saved as unverified and kept apart from records, with report-to-source links | 
 PASS | A correction does not change the evidence-based status | reported-derelict
+PASS | A research tab exists for the completed search | 
+PASS | New tab starts empty | 
+PASS | Switching tabs restores the first research | {"t1":{"lon":-2.25,"n":6},"t2":-3.4}
+PASS | Collection file written without private notes by default | 11077 bytes
+PASS | Imported collection added without duplicating saved places | {"cols":2,"saved":1}
 PASS | Explorer workspace opens | 
 PASS | Plan offers the museum (evidenced public access) | Add a destination… | Synthetown Museum of Industry (synthetic) · Synthetown
 PASS | Plan refuses the disused cinema without permission | 
@@ -44,4 +49,4 @@ PASS | After reload: last workspace restored | explorer
 PASS | After reload: explorer records persist | {"j":1,"p":1,"pl":1,"ev":1}
 PASS | No uncaught script errors | 
 
-45/45 passed · 2026-12-04T13:27:02.215Z · SYNTHETIC FIXTURES, offline
+50/50 passed · 2026-12-04T13:31:11.611Z · SYNTHETIC FIXTURES, offline

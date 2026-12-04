@@ -69,6 +69,20 @@
       marker: e.marker, sensitivity: e.sensitivity, related: e.related, articles: e.articles, nation: e.nation, area: e.area, rank: e.rank, earliestYear: e.earliestYear, base: e.base, flags: e.flags
     })),
 
+    /* Add a parsed collection file (see core/share.js). Existing saved places are never overwritten. */
+    importCollection: (parsed, fileName) => {
+      const at = new Date().toISOString(); let added = 0, existing = 0;
+      const id = R.util.uid('col');
+      const col = { id, name: parsed.collection.name, description: parsed.collection.description, color: parsed.collection.color, items: [], notes: parsed.collection.notes || '', tags: [], createdAt: at, private: true, importedFrom: fileName || 'file', importedAt: at };
+      for (const it of parsed.items) {
+        const sid = it.snapshot.id;
+        if (data.library[sid]) existing++;
+        else { data.library[sid] = { id: sid, savedAt: at, updatedAt: at, notes: it.notes || '', tags: it.tags || [], snapshot: it.snapshot, importedFrom: fileName || 'file', importedAt: at }; added++; }
+        if (!col.items.includes(sid)) col.items.push(sid);
+      }
+      data.collections[id] = col; save();
+      return { collection: col, added, existing };
+    },
     createCollection: (name, desc, color) => {
       const id = R.util.uid('col');
       data.collections[id] = { id, name: name || 'Untitled collection', description: desc || '', color: color || '#C4AD78', items: [], notes: '', tags: [], createdAt: new Date().toISOString(), private: true };

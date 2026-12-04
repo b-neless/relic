@@ -104,7 +104,10 @@ select.ctl { padding-right: 26px; appearance: none; background-image: linear-gra
 .page { max-width: 1180px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 48px; }
 
 /* ---------- discover workspace ---------- */
-.workspace { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+.workspace { display: flex; flex-direction: column; overflow: hidden; }
+.workspace > * { flex: none; }
+.workspace > .split { flex: 1 1 auto; height: 0; }
+.workspace > [hidden] { display: none; }
 .filterbar { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--bg2); overflow-x: auto; scrollbar-width: thin; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--line2); background: transparent; cursor: pointer; white-space: nowrap; font-size: 12.5px; color: var(--ink2); flex: none; }
 .chip svg { width: 14px; height: 14px; }
@@ -392,6 +395,21 @@ details summary { cursor: pointer; color: var(--ink2); }
 .cites li { margin: 3px 0; }
 .cites li.flash { background: var(--forest); }
 .llm .llmtext { margin-top: 8px; color: var(--ink); font-size: 13.5px; }
+/* ---------- Research tabs ---------- */
+.rtabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 10px 0; border-bottom: 1px solid var(--line); background: var(--bg); overflow-x: auto; }
+.rtabs[hidden] { display: none; }
+.rtab { display: flex; align-items: center; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--panel); max-width: 240px; }
+.rtab button[role="tab"] { border: 0; background: transparent; padding: 6px 4px 6px 12px; cursor: pointer; color: var(--ink3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rtab button[aria-selected="true"] { color: var(--ink); }
+.rtab:has(button[aria-selected="true"]) { background: var(--panel2); border-color: var(--line2); box-shadow: inset 0 2px 0 var(--bronze); }
+.rtab .n { font-family: var(--mono); font-size: 11px; color: var(--bronze); margin-left: 4px; }
+.rtab .x { border: 0; background: transparent; color: var(--ink3); cursor: pointer; padding: 4px 8px 4px 2px; display: grid; place-items: center; }
+.rtab .x svg { width: 13px; height: 13px; }
+.rtab .x:hover { color: var(--ink); }
+.rtab-add { border: 0; background: transparent; color: var(--ink3); cursor: pointer; padding: 6px 8px; display: grid; place-items: center; }
+.rtab-add svg { width: 16px; height: 16px; }
+.rtab-add:hover { color: var(--bronze); }
+.libmap { position: relative; height: min(62vh, 560px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 10px; }
 @media (max-width: 1100px) { .act-body { grid-template-columns: 1fr; } .grid3 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 860px) {
   .split, .split.list-only, .split.map-full { grid-template-columns: 1fr; grid-template-rows: 45vh 0 1fr; }

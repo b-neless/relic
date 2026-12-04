@@ -107,6 +107,7 @@
     const typing = /input|textarea|select/i.test(document.activeElement.tagName);
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); A.palette(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); $('#railToggle').click(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 't') { e.preventDefault(); A.go('discover'); A.tabs.add(); return; }
     if (e.key === '/' && !typing) { e.preventDefault(); $('#q').focus(); return; }
     if (e.key === 'Escape') {
       if (R.mapview.toolMode()) { R.mapview.cancelTool(); A.hint(null); if (S.areaMode === 'polygon' && !S.drawn) { S.areaMode = 'auto'; A.renderTopbar(); } return; }
@@ -188,12 +189,64 @@
     job.promise.then((j) => {
       S.running = null; A.scanButton(false);
       S.job = j; S.entities = j.entities; S.articles = j.articles; S.records = j._records || [];
+      A.tabs.upsert();
       A.refresh(true);
       const failed = Object.values(j.sources).filter((s) => s.state === 'failed');
       R.ui && R.ui.sound && R.ui.sound('done');
       D().toast(j.entities.length + ' locations from ' + Object.values(j.sources).filter((s) => s.state === 'ok').length + ' sources' + (failed.length ? ' · ' + failed.length + ' source' + (failed.length > 1 ? 's' : '') + ' failed (see Sources)' : '') + (j.cancelled ? ' · cancelled, partial results kept' : ''), failed.length ? 'warn' : '');
     }).catch((e) => { S.running = null; A.scanButton(false); D().toast('Research failed: ' + e.message, 'err', 8000); });
   };
+  /* Research tabs: several result sets open at once (kept in memory; the active one is cached). */
+  S.tabs = []; S.activeTab = null;
+  A.tabs = {
+    MAX: 8,
+    upsert: () => {
+      if (!S.job) return;
+      let t = S.tabs.find((x) => x.id === S.activeTab);
+      if (!t) { t = { id: R.util.uid('tab') }; S.tabs.push(t); if (S.tabs.length > A.tabs.MAX) S.tabs.shift(); S.activeTab = t.id; }
+      Object.assign(t, { label: S.job.area.label, job: S.job, entities: S.entities, articles: S.articles, records: S.records, cached: S.cached, cats: Array.from(S.filters.cats), blank: false });
+      A.tabs.render();
+    },
+    add: () => {
+      if (S.running) { D().toast('Wait for the current research to finish, or cancel it, before opening a new tab.'); return; }
+      if (S.tabs.length >= A.tabs.MAX) { D().toast('Up to ' + A.tabs.MAX + ' research tabs. Close one first.', 'warn'); return; }
+      const t = { id: R.util.uid('tab'), label: 'New research', blank: true };
+      S.tabs.push(t); A.tabs.select(t.id);
+      $('#q').value = ''; $('#q').focus();
+    },
+    select: (id) => {
+      if (S.running) { D().toast('Research is running in this tab. Cancel it to switch.', 'warn'); return; }
+      const t = S.tabs.find((x) => x.id === id); if (!t) return;
+      S.activeTab = id;
+      A.closeEntity(true);
+      S.job = t.job || null; S.entities = t.entities || []; S.articles = t.articles || []; S.records = t.records || []; S.cached = t.cached || null;
+      S.filters.cats = new Set(t.cats || []);
+      $('#cachedBanner').hidden = !S.cached;
+      R.mapview.setArea(S.job ? S.job.area.geometry : null);
+      A.renderFilters(); A.refresh(!!S.job);
+      if (S.job) { A.renderActivity(S.job); $('#q').value = S.job.area.label; A.snapshot(S.job, S.cached || S.job.finishedAt); }
+      A.tabs.render();
+      A.persistSession();
+    },
+    close: (id) => {
+      const i = S.tabs.findIndex((x) => x.id === id); if (i < 0) return;
+      if (S.running && id === S.activeTab) { D().toast('Cancel the running research before closing its tab.', 'warn'); return; }
+      S.tabs.splice(i, 1);
+      if (id === S.activeTab) { if (S.tabs.length) A.tabs.select(S.tabs[Math.max(0, i - 1)].id); else { S.activeTab = null; S.job = null; S.entities = []; S.articles = []; S.records = []; S.cached = null; $('#cachedBanner').hidden = true; R.mapview.setArea(null); A.refresh(false); } }
+      A.tabs.render();
+    },
+    render: () => {
+      const el = $('#rtabs'); if (!el) return;
+      if (!S.tabs.length) { el.hidden = true; el.innerHTML = ''; return; }
+      el.hidden = false;
+      el.innerHTML = S.tabs.map((t) => '<div class="rtab" role="presentation"><button role="tab" aria-selected="' + (t.id === S.activeTab) + '" data-tab="' + esc(t.id) + '" title="' + esc(t.blank ? 'Empty tab: search an area' : t.label + ' · ' + (t.entities || []).length + ' locations' + (t.cached ? ' · cached' : '')) + '">' + esc(t.label) + (t.blank ? '' : ' <span class="n">' + (t.entities || []).length + '</span>') + '</button><button class="x" data-close="' + esc(t.id) + '" aria-label="Close tab ' + esc(t.label) + '">' + D().ICON.close + '</button></div>').join('') +
+        '<button class="rtab-add" id="tabAdd" title="New research tab (Ctrl+Alt+T)" aria-label="New research tab">' + D().ICON.plus + '</button>';
+      el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => A.tabs.select(b.dataset.tab)));
+      el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); A.tabs.close(b.dataset.close); }));
+      el.querySelector('#tabAdd').addEventListener('click', A.tabs.add);
+    }
+  };
+
   A.scanButton = (running) => { const b = $('#scanBtn'); b.innerHTML = running ? D().ICON.stop + ' <span>Cancel</span>' : D().ICON.search + ' <span>Scan</span>'; b.classList.toggle('primary', !running); };
 
   A.saveJob = (job) => {
@@ -201,9 +254,9 @@
     R.store.addSearch({ label: area.label, description: area.description, at: job.finishedAt, count: job.entities.length, candidate: area.candidate, mode: area.mode, radiusKm: area.radiusKm, geometry: area.mode === 'polygon' || area.mode === 'view' ? area.geometry : null, depth: job.params.mode, cats: job.params.categories });
     A.snapshot(job);
   };
-  A.snapshot = (job) => {
+  A.snapshot = (job, savedAt) => {
     const plain = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k === 'cancel' || k === 'promise' || k === 'basis' || k === '_records' ? undefined : v)));
-    const snap = { savedAt: new Date().toISOString(), job: plain(Object.assign({}, job, { entities: undefined, articles: undefined })), entities: plain(job.entities), articles: plain(job.articles) };
+    const snap = { savedAt: savedAt || job.finishedAt || new Date().toISOString(), job: plain(Object.assign({}, job, { entities: undefined, articles: undefined })), entities: plain(job.entities), articles: plain(job.articles) };
     if (!R.store.saveSnapshot(snap)) D().toast('Results are too large to cache on this device; they are still shown now.', 'warn');
   };
 
@@ -218,6 +271,7 @@
       $('#cachedText').textContent = 'Showing cached results for ' + snap.job.area.label + ' from ' + D().ago(snap.savedAt) + '. Live sources were not re-queried.';
       $('#rescan').onclick = () => { const c = snap.job.area.candidate; $('#q').value = snap.job.area.label; A.runArea(R.geocode.makeArea(c, { mode: snap.job.area.mode, radiusKm: snap.job.area.radiusKm, bounds: snap.job.area.bbox, polygon: snap.job.area.geometry, units: S.units })); };
       A.renderFilters(); A.refresh(false); A.renderActivity(snap.job);
+      A.tabs.upsert();
       if (R.mapview.available) { const fitNow = () => R.mapview.fit(snap.job.area.bbox); if (R.mapview.map.loaded()) fitNow(); else R.mapview.map.once('load', fitNow); }
       $('#activity').classList.add('closed');
     }
@@ -238,7 +292,7 @@
     const running = srcs.filter((s) => s.state === 'running').length;
     $('#actTitle').innerHTML = job.finishedAt ? '<b>' + esc(job.area.label) + '</b> · ' + (job.counts ? job.counts.entities : 0) + ' locations · ' + srcs.filter((s) => s.state === 'ok').length + ' sources with results' + (srcs.some((s) => s.state === 'failed') ? ' · <span style="color:var(--danger)">' + srcs.filter((s) => s.state === 'failed').length + ' failed</span>' : '') + (job.cancelled ? ' · cancelled' : '') : '<b>Researching ' + esc(job.area.label) + '</b> · ' + (running ? running + ' source' + (running > 1 ? 's' : '') + ' searching' : esc((st.find((s) => s.state === 'running') || {}).label || 'Working'));
     $('#actBar').style.width = Math.round(done / st.length * 100) + '%';
-    $('#stages').innerHTML = st.map((s) => '<li><span class="dot ' + s.state + '"></span><span><span class="l">' + esc(s.label) + '</span><span class="x">' + esc(s.detail || (s.state === 'pending' ? 'Waiting' : '')) + '</span></span></li>').join('');
+    $('#stages').innerHTML = st.map((s) => '<li><span class="dot ' + s.state + '"></span><span><span class="l">' + esc(s.label) + (s.ms != null && s.ms >= 50 ? ' · ' + U().fmtMs(s.ms) : '') + '</span><span class="x">' + esc(s.detail || (s.state === 'pending' ? 'Waiting' : '')) + '</span></span></li>').join('');
     $('#srcs').innerHTML = srcs.map((s) => '<li><span class="dot ' + s.state + '"></span><span><span class="l">' + esc(s.name) + ' — ' + esc(s.stateLabel || s.state) + (s.count != null ? ' (' + s.count + ')' : '') + (s.ms != null ? ' · ' + U().fmtMs(s.ms) : '') + '</span><span class="x">' + esc(s.error || s.note || '') + '</span></span></li>').join('');
     if (S.view === 'sources') R.views.sources();
   };
@@ -484,7 +538,7 @@
     };
     $('#tStyle').addEventListener('click', (ev) => {
       const cur = R.store.setting('mapStyle');
-      pop(ev.currentTarget, '<h3>Map style</h3>' + R.mapstyles.STYLES.map((s) => '<button class="opt" role="menuitemradio" aria-checked="' + (s.id === cur) + '" data-s="' + s.id + '">' + esc(s.label) + '</button>').join('') + '<p class="small muted" style="margin:6px 8px 0">Historic maps: Time Machine. Satellite and terrain need a licensed provider and are not included.</p>', (p) => p.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { R.store.setting('mapStyle', b.dataset.s); R.mapview.setStyle(b.dataset.s); p.remove(); })));
+      pop(ev.currentTarget, '<h3>Map style</h3>' + R.mapstyles.STYLES.map((s) => '<button class="opt" role="menuitemradio" aria-checked="' + (s.id === cur) + '" data-s="' + s.id + '">' + esc(s.label) + (s.needsKey && !R.store.secret('maptiler') ? ' <span class="small muted">· needs your key</span>' : '') + '</button>').join('') + '<p class="small muted" style="margin:6px 8px 0">Historic maps: Time Machine. Satellite and Topographic use MapTiler with your own key (Settings → Maps).</p>', (p) => p.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { if (R.mapview.setStyle(b.dataset.s) !== false) R.store.setting('mapStyle', b.dataset.s); p.remove(); })));
     });
     $('#tLayers').addEventListener('click', (ev) => {
       const hidden = new Set(R.store.setting('hiddenMarkers') || []);
@@ -517,6 +571,7 @@
     const nav = [['home', 'Home'], ['discover', 'Discover map'], ['news', 'News'], ['time', 'Time Machine'], ['library', 'Library'], ['explorer', 'Explorer: journal, permissions, plans'], ['sources', 'Sources and coverage'], ['settings', 'Settings']].map(([v, l]) => ({ label: 'Go to ' + l, k: 'Navigate', run: () => A.go(v) }));
     const acts = [
       { label: 'New search', k: 'Action', run: () => { $('#q').focus(); $('#q').select(); } },
+      { label: 'New research tab', k: 'Action', run: () => { A.go('discover'); A.tabs.add(); } },
       { label: 'Ask RELIC about the results or the open place', k: 'Action', run: () => R.assistantUI.open(S.selectedId ? A.findEntity(S.selectedId) : null) },
       { label: 'Area Watch: followed areas', k: 'Action', run: () => { R.explorerUI.tab = 'watch'; A.go('explorer'); } },
       { label: 'New journal entry', k: 'Action', run: () => R.explorerUI.journalDialog(null) },
@@ -527,7 +582,7 @@
       { label: 'Draw a search area', k: 'Map', run: () => { S.areaMode = 'polygon'; A.renderTopbar(); A.startDraw(); } },
       { label: 'Search the current map view', k: 'Map', run: () => { S.areaMode = 'view'; A.renderTopbar(); A.search(''); } },
       { label: 'Toggle Deep research mode', k: 'Setting', run: () => { S.mode = S.mode === 'deep' ? 'quick' : 'deep'; A.renderTopbar(); D().toast(S.mode === 'deep' ? 'Deep research on' : 'Quick discovery on'); } }
-    ].concat(R.mapstyles.STYLES.map((s) => ({ label: 'Map style: ' + s.label, k: 'Map', run: () => { R.store.setting('mapStyle', s.id); R.mapview.setStyle(s.id); } })));
+    ].concat(R.mapstyles.STYLES.map((s) => ({ label: 'Map style: ' + s.label, k: 'Map', run: () => { if (R.mapview.setStyle(s.id) !== false) R.store.setting('mapStyle', s.id); } })));
     const saved = Object.values(R.store.data().library).map((it) => ({ label: it.snapshot.name, k: 'Saved', run: () => A.openEntity(it.id, true) }));
     const results = S.entities.slice(0, 400).map((e) => ({ label: e.name, k: 'Result', run: () => A.openEntity(e.id, true) }));
     const recent = R.store.data().searches.map((s) => ({ label: 'Search again: ' + s.label, k: 'Recent', run: () => { $('#q').value = s.label; A.runArea(R.geocode.makeArea(s.candidate, { mode: s.mode, radiusKm: s.radiusKm, polygon: s.geometry, bounds: s.geometry ? R.geo.bboxOfGeometry(s.geometry) : null, units: S.units })); } }));

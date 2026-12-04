@@ -62,5 +62,6 @@ PASS | Assistant: tours answer uses evidenced access only and links open-day pro
 PASS | Assistant: instructions inside retrieved text are quoted as data, not followed
 PASS | Area-era answer lists only dated places and labels its limits
 PASS | Corrections need evidence for factual changes and keep a revision history
+PASS | Collection file omits private notes unless chosen, and import re-applies safety rules
 
-64/64 passed · 2026-12-04T13:27:08.670Z · node v22.23.5
+65/65 passed · 2026-12-04T13:30:58.471Z · node v22.23.5

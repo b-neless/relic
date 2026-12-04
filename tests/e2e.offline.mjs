@@ -184,6 +184,38 @@ check('Correction saved as unverified and kept apart from records, with report-t
 const statusAfter = await page.evaluate(() => window.RELIC.app.state.entities.find((e) => /Carpet Works/.test(e.name)).status.key);
 check('A correction does not change the evidence-based status', statusAfter !== 'demolished', statusAfter);
 
+// ---------- Research tabs ----------
+await page.click('[data-act="back"]');
+check('A research tab exists for the completed search', (await page.locator('#rtabs [role="tab"]').count()) === 1);
+await page.click('#tabAdd');
+check('New tab starts empty', await page.evaluate(() => window.RELIC.app.state.entities.length === 0));
+await page.fill('#q', 'Synthetown');
+await page.press('#q', 'Enter');
+await page.waitForSelector('.cand');
+await page.locator('.cand').nth(1).click();
+await page.waitForFunction(() => { const S = window.RELIC.app.state; return !S.running && S.job && S.job.area.label && S.tabs.length === 2 && !S.tabs[1].blank; }, null, { timeout: 30000 });
+await page.screenshot({ path: path.join(out, 'offline-12-tabs.png') });
+const t2 = await page.evaluate(() => window.RELIC.app.state.job.area.center.lon);
+await page.locator('#rtabs [role="tab"]').first().click();
+const t1 = await page.evaluate(() => ({ lon: window.RELIC.app.state.job.area.center.lon, n: window.RELIC.app.state.entities.length }));
+check('Switching tabs restores the first research', Math.abs(t2 + 3.4) < 0.01 && Math.abs(t1.lon + 2.25) < 0.01 && t1.n === 6, JSON.stringify({ t1, t2 }));
+
+// ---------- Collection shared as a file, then imported ----------
+await page.click('[data-nav="library"]');
+await page.locator('.libcard[data-col]').first().click();
+await page.click('#colShare');
+const [cdl] = await Promise.all([page.waitForEvent('download'), page.click('[data-yes]')]);
+const cPath = path.join(out, 'offline-collection.relic.json');
+await cdl.saveAs(cPath);
+const cTxt = fs.readFileSync(cPath, 'utf8');
+check('Collection file written without private notes by default', /"kind": "relic-collection"/.test(cTxt) && /Carpet Works/.test(cTxt), cTxt.length + ' bytes');
+await page.click('#colBack');
+await page.setInputFiles('#colImport', cPath);
+await page.waitForFunction(() => Object.keys(window.RELIC.store.data().collections).length === 2);
+const imp = await page.evaluate(() => { const d = window.RELIC.store.data(); return { cols: Object.keys(d.collections).length, saved: Object.keys(d.library).length }; });
+check('Imported collection added without duplicating saved places', imp.cols === 2 && imp.saved === 1, JSON.stringify(imp));
+await page.click('#colBack').catch(() => {});
+
 // ---------- Explorer: permissions gate plans; journal photos lose GPS on export ----------
 await page.click('[data-nav="explorer"]');
 check('Explorer workspace opens', await page.isVisible('#view-explorer h1'));

@@ -10,7 +10,7 @@ import { rec, article, exifApp1 } from './fixtures/data-quality-cases.synthetic.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const core = path.join(here, '..', 'app', 'src', 'core');
 const ctx = vm.createContext({ console, setTimeout, clearTimeout, DOMException: class extends Error {} });
-for (const f of ['util', 'geo', 'taxonomy', 'lifecycle', 'news', 'status', 'resolve', 'safety', 'report', 'explorer', 'watch', 'assistant', 'corrections']) {
+for (const f of ['util', 'geo', 'taxonomy', 'lifecycle', 'news', 'status', 'resolve', 'safety', 'report', 'explorer', 'watch', 'assistant', 'corrections', 'share']) {
   vm.runInContext(fs.readFileSync(path.join(core, f + '.js'), 'utf8'), ctx, { filename: f + '.js' });
 }
 const R = ctx.RELIC;
@@ -348,6 +348,29 @@ test('Corrections need evidence for factual changes and keep a revision history'
   assert.match(links, /wikidata\.org\/wiki\/Q999/);
   assert.match(links, /minor-amendments/);
   assert.doesNotMatch(K.reportLinks(Object.assign({}, e, { precision: 'generalised' })).map((l) => l[1]).join(' '), /openstreetmap/);
+});
+
+/* ---------- Collection files ---------- */
+test('Collection file omits private notes unless chosen, and import re-applies safety rules', () => {
+  const { entities } = pipeline([osm({ 'disused:amenity': 'cinema', name: 'Synthetic Plaza', building: 'yes' }, { lat: 52.39, lon: -2.25 })]);
+  const items = [{ id: entities[0].id, snapshot: JSON.parse(JSON.stringify(entities[0])), notes: 'my private note', tags: ['secret-tag'] }];
+  const col = { name: 'Synthetic cinemas', description: 'SYNTHETIC', color: '#C4AD78', notes: 'private collection note' };
+  const plain = R.share.build(col, items);
+  assert.doesNotMatch(plain, /my private note|secret-tag|private collection note/);
+  assert.match(R.share.build(col, items, { includeNotes: true }), /my private note/);
+  const parsed = R.share.parse(plain);
+  assert.equal(parsed.items.length, 1);
+  // A tampered file adding a private dwelling marked vacant is filtered on import.
+  const bad = JSON.parse(plain);
+  bad.items.push({ snapshot: Object.assign(JSON.parse(JSON.stringify(entities[0])), { id: 'synthetic:house', name: 'Synthetic Empty House', base: { building: 'house' }, claims: [{ kind: 'status', value: 'vacant' }], designations: [] }) });
+  bad.items.push({ snapshot: Object.assign(JSON.parse(JSON.stringify(entities[0])), { id: 'synthetic:paris', lat: 48.85, lon: 2.35 }) });
+  bad.items.push({ nope: true });
+  const p2 = R.share.parse(JSON.stringify(bad));
+  assert.equal(p2.items.length, 1);
+  assert.equal(p2.skipped.withheld, 1);
+  assert.equal(p2.skipped.outsideUK, 1);
+  assert.equal(p2.skipped.invalid, 1);
+  assert.throws(() => R.share.parse('{"app":"RELIC","kind":"something-else"}'), /Not a RELIC collection/);
 });
 
 const pass = results.filter((r) => r[0] === 'PASS').length;
