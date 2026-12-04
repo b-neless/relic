@@ -105,6 +105,14 @@
   };
   E.exifDate = (x) => x && x.dateTime ? x.dateTime.replace(/^(\d{4}):(\d{2}):(\d{2}).*/, '$1-$2-$3') : null;
 
+  E.OPEN_DAYS = [
+    ['Heritage Open Days (England)', 'https://www.heritageopendays.org.uk/', 'September, annually'],
+    ['Doors Open Days (Scotland)', 'https://www.doorsopendays.org.uk/', 'September, annually'],
+    ['Open Doors (Wales, Cadw)', 'https://cadw.gov.wales/opendoors', 'September, annually'],
+    ['European Heritage Open Days (Northern Ireland)', 'https://www.communities-ni.gov.uk/articles/european-heritage-open-days', 'September, annually'],
+    ['National Trust events', 'https://www.nationaltrust.org.uk/visit/events', 'Year round'],
+    ['English Heritage events', 'https://www.english-heritage.org.uk/visit/whats-on/', 'Year round']
+  ];
   E.DEFAULT_CHECKLIST = ['Camera and spare batteries', 'Memory cards with free space', 'Lens cloth', 'Tripod (check the site allows tripods)', 'Printed or saved permission or ticket', 'Opening times confirmed with the operator', 'Weather forecast checked', 'Travel and parking checked'];
 
   R.explorer = E;

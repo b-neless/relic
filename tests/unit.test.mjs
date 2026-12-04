@@ -5,7 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { rec, article } from './fixtures/data-quality-cases.synthetic.mjs';
+import { rec, article, exifApp1 } from './fixtures/data-quality-cases.synthetic.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const core = path.join(here, '..', 'app', 'src', 'core');
@@ -238,27 +238,9 @@ test('Trip legs are straight-line kilometres', () => {
   assert.ok(Math.abs(l[0].km - 11.12) < 0.05, String(l[0].km));
 });
 test('EXIF reader finds camera settings and GPS presence in a JPEG', () => {
-  // SYNTHETIC: a minimal hand-built JPEG APP1/EXIF segment (big-endian TIFF), no image data.
-  const b = []; const w16 = (v) => b.push(v >> 8 & 255, v & 255); const w32 = (v) => { w16(v >>> 16); w16(v & 65535); };
-  w16(0xFFD8); w16(0xFFE1); const lenAt = b.length; w16(0); w32(0x45786966); w16(0);
-  const t = b.length; w16(0x4D4D); w16(42); w32(8);
-  // IFD0 at 8: 3 entries (Model, ExifIFD, GPS)
-  w16(3);
-  const model = 'SYNTH CAM\0';
-  w16(0x0110); w16(2); w32(model.length); w32(8 + 2 + 3 * 12 + 4);
-  w16(0x8769); w16(4); w32(1); w32(8 + 2 + 3 * 12 + 4 + model.length);
-  w16(0x8825); w16(4); w32(1); w32(0);
-  w32(0);
-  for (const c of model) b.push(c.charCodeAt(0));
-  // Exif IFD: ISO 400 + DateTimeOriginal
-  const dt = '2026:11:02 10:15:00\0';
-  w16(2);
-  w16(0x8827); w16(3); w32(1); w16(400); w16(0);
-  const here2 = b.length - t; w16(0x9003); w16(2); w32(dt.length); w32(here2 + 12 + 4);
-  w32(0);
-  for (const c of dt) b.push(c.charCodeAt(0));
-  const len = b.length - lenAt; b[lenAt] = len >> 8; b[lenAt + 1] = len & 255;
-  w16(0xFFD9);
+  // SYNTHETIC: SOI + EXIF APP1 segment + EOI, no image data.
+  const seg = exifApp1();
+  const b = [0xFF, 0xD8, ...seg, 0xFF, 0xD9];
   const x = R.explorer.readExif(new Uint8Array(b).buffer);
   assert.equal(x.model, 'SYNTH CAM');
   assert.equal(x.iso, 400);

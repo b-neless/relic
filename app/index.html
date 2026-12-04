@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://tile.openstreetmap.org https://api.maptiler.com; font-src 'self' data:; worker-src blob:; child-src blob:; connect-src https://api.postcodes.io https://nominatim.openstreetmap.org https://overpass-api.de https://query.wikidata.org https://www.wikidata.org https://commons.wikimedia.org https://en.wikipedia.org https://services-eu1.arcgis.com https://services2.arcgis.com https://inspire.hes.scot https://datamap.gov.wales https://www.planning.data.gov.uk https://api.gdeltproject.org https://tiles.openfreemap.org https://api.maptiler.com https://tile.openstreetmap.org">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://tile.openstreetmap.org https://api.maptiler.com; font-src 'self' data:; worker-src blob:; child-src blob:; connect-src https://api.postcodes.io https://nominatim.openstreetmap.org https://overpass-api.de https://query.wikidata.org https://www.wikidata.org https://commons.wikimedia.org https://en.wikipedia.org https://services-eu1.arcgis.com https://services2.arcgis.com https://inspire.hes.scot https://datamap.gov.wales https://www.planning.data.gov.uk https://api.gdeltproject.org https://tiles.openfreemap.org https://api.maptiler.com https://tile.openstreetmap.org https://api.open-meteo.com https://router.project-osrm.org">
 <title>RELIC</title>
 <link rel="icon" href="assets/icons/relic-32.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -18,6 +18,7 @@
     <button class="nav" data-nav="news" data-icon="news"><span>News</span></button>
     <button class="nav" data-nav="time" data-icon="time"><span>Time Machine</span></button>
     <button class="nav" data-nav="library" data-icon="library"><span>Library</span></button>
+    <button class="nav" data-nav="explorer" data-icon="explorer"><span>Explorer</span></button>
     <button class="nav" data-nav="sources" data-icon="sources"><span>Sources</span></button>
     <div class="grow"></div>
     <button class="nav" data-nav="settings" data-icon="settings"><span>Settings</span></button>
@@ -59,6 +60,7 @@
       <section class="view" id="view-news" aria-label="News" hidden></section>
       <section class="view" id="view-time" aria-label="Time Machine" hidden></section>
       <section class="view" id="view-library" aria-label="Library" hidden></section>
+      <section class="view" id="view-explorer" aria-label="Explorer" hidden></section>
       <section class="view" id="view-sources" aria-label="Sources" hidden></section>
       <section class="view" id="view-settings" aria-label="Settings" hidden></section>
     </div>
@@ -89,6 +91,7 @@
 <script src="src/ui/mapview.js"></script>
 <script src="src/ui/dossier.js"></script>
 <script src="src/ui/views.js"></script>
+<script src="src/ui/explorer.js"></script>
 <script src="src/ui/app.js"></script>
 <script src="src/desktop.js"></script>
 <script>(async () => { if (RELIC.desktop && RELIC.desktop.active) { try { await RELIC.desktop.init(); } catch (e) { console.error(e); } } RELIC.app.boot(); })();</script>

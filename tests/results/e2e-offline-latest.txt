@@ -19,9 +19,22 @@ PASS | News view hides the transient "closed for the evening" story by default |
 PASS | News view shows classified closure | 
 PASS | Sources view shows coverage table | 
 PASS | Ctrl+K palette navigates | 
+PASS | Explorer workspace opens | 
+PASS | Plan offers the museum (evidenced public access) | Add a destination… | Synthetown Museum of Industry (synthetic) · Synthetown
+PASS | Plan refuses the disused cinema without permission | 
+PASS | Permission recorded as granted | 
+PASS | With written permission the cinema can be planned | Add a destination… | Former Regal Cinema, Synthetown · Synthetown | Synthetown Museum of Industry (synthetic) · Synthetown
+PASS | Plan shows access basis and straight-line leg | NameDateDestinationsSynthetown Museum of Industry (synthetic)Public attraction↑↓RemoveCheck opening times with the operator. · Opening hours in OpenStreetMap: Tu-Su 10:00-16:00 (confirm with the opera
+PASS | Journal reads camera EXIF and flags GPS | synthetic-photo.jpg · 0.0 MBSYNTH CAM · ISO 400Taken 2026:11:02 10:15:00Contains GPS location · removed on exportRemove
+PASS | Journal export embeds a re-encoded photo without EXIF/GPS | 1089 bytes
+PASS | Event recorded and labelled as user-entered | 
+PASS | Calendar shows the plan this month | 
+PASS | Journal entry dated from the photo EXIF (2 Nov 2026, SYNTHETIC) appears on that day | 
+PASS | Original photo kept privately in IndexedDB | 1205 vs 1205
 PASS | After reload: saved location persists | 
-PASS | After reload: cached results restored and labelled | {"saved":1,"cached":true,"n":6,"view":"library"}
-PASS | After reload: last workspace restored | library
+PASS | After reload: cached results restored and labelled | {"saved":1,"cached":true,"n":6,"view":"explorer"}
+PASS | After reload: last workspace restored | explorer
+PASS | After reload: explorer records persist | {"j":1,"p":1,"pl":1,"ev":1}
 PASS | No uncaught script errors | 
 
-25/25 passed · 2026-12-04T13:10:36.170Z · SYNTHETIC FIXTURES, offline
+38/38 passed · 2026-12-04T13:17:02.363Z · SYNTHETIC FIXTURES, offline

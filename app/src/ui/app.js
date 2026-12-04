@@ -509,7 +509,7 @@
 
   /* ---------- command palette ---------- */
   A.commands = () => {
-    const nav = [['home', 'Home'], ['discover', 'Discover map'], ['news', 'News'], ['time', 'Time Machine'], ['library', 'Library'], ['sources', 'Sources and coverage'], ['settings', 'Settings']].map(([v, l]) => ({ label: 'Go to ' + l, k: 'Navigate', run: () => A.go(v) }));
+    const nav = [['home', 'Home'], ['discover', 'Discover map'], ['news', 'News'], ['time', 'Time Machine'], ['library', 'Library'], ['explorer', 'Explorer: journal, permissions, plans'], ['sources', 'Sources and coverage'], ['settings', 'Settings']].map(([v, l]) => ({ label: 'Go to ' + l, k: 'Navigate', run: () => A.go(v) }));
     const acts = [
       { label: 'New search', k: 'Action', run: () => { $('#q').focus(); $('#q').select(); } },
       { label: 'Export area report', k: 'Action', run: A.areaReport },

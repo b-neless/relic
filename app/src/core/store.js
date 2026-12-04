@@ -20,7 +20,8 @@
   const blank = () => ({
     schema: SCHEMA, createdAt: new Date().toISOString(),
     settings: { units: 'mi', mapStyle: 'relic-dark', density: 'comfortable', reducedMotion: false, sidebarCollapsed: false, maptilerKey: '', defaultRadius: 5, defaultMode: 'quick', disabledSources: [], nlsLayer: 'uk-osgb10k1888' },
-    library: {}, collections: {}, recent: [], searches: [], overrides: { merges: [], splits: [] }, filterPresets: {}, lastSession: null
+    library: {}, collections: {}, recent: [], searches: [], overrides: { merges: [], splits: [] }, filterPresets: {}, lastSession: null,
+    journal: [], permissions: [], plans: [], events: [], watches: [], corrections: [], feed: []
   });
 
   const migrate = (d) => {
@@ -78,6 +79,17 @@
     addToCollection: (cid, eid) => { const c = data.collections[cid]; if (c && !c.items.includes(eid)) { c.items.push(eid); save(); } },
     removeFromCollection: (cid, eid) => { const c = data.collections[cid]; if (c) { c.items = c.items.filter((x) => x !== eid); save(); } },
 
+    /* Explorer records (journal, permissions, plans, events, watches, corrections). */
+    list: (k) => data[k] || [],
+    upsert: (k, rec) => {
+      const arr = data[k] = data[k] || [];
+      rec.updatedAt = new Date().toISOString(); if (!rec.createdAt) rec.createdAt = rec.updatedAt;
+      const i = arr.findIndex((x) => x.id === rec.id);
+      if (i >= 0) arr[i] = rec; else arr.unshift(rec);
+      save(); return rec;
+    },
+    removeFrom: (k, id) => { data[k] = (data[k] || []).filter((x) => x.id !== id); save(); },
+    addFeed: (item) => { data.feed = [Object.assign({ id: R.util.uid('feed'), at: new Date().toISOString(), read: false }, item)].concat(data.feed || []).slice(0, 200); save(); },
     touchRecent: (e) => { data.recent = [{ id: e.id, name: e.name, at: new Date().toISOString(), marker: e.marker, cat: e.categories[0] }].concat(data.recent.filter((r) => r.id !== e.id)).slice(0, 30); save(); },
     addSearch: (s) => { data.searches = [s].concat(data.searches.filter((x) => x.label !== s.label || x.radiusKm !== s.radiusKm)).slice(0, 20); save(); },
     setOverrides: (o) => { data.overrides = o; save(); },

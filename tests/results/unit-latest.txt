@@ -52,4 +52,4 @@ PASS | Planner accepts evidenced public access but never hazardous or demolished
 PASS | Trip legs are straight-line kilometres
 PASS | EXIF reader finds camera settings and GPS presence in a JPEG
 
-53/53 passed · 2026-12-04T13:10:28.455Z · node v22.23.5
+53/53 passed · 2026-12-04T13:16:58.679Z · node v22.23.5

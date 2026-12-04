@@ -121,6 +121,7 @@
       const f = (d) => d ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—';
       h += '<div class="sec">Photography light today (computed for this location)</div><dl class="facts"><dt>Sunrise · sunset</dt><dd>' + f(t.sunrise) + ' · ' + f(t.sunset) + '</dd><dt>Golden hour</dt><dd>until ' + f(t.goldenMorningEnd) + ' · from ' + f(t.goldenEveningStart) + '</dd><dt>Blue hour</dt><dd>' + (t.blueMorning ? f(t.blueMorning[0]) + '–' + f(t.blueMorning[1]) : '—') + ' · ' + (t.blueEvening ? f(t.blueEvening[0]) + '–' + f(t.blueEvening[1]) : '—') + '</dd></dl><p class="small muted">Times are astronomical calculations (NOAA method), shown in your computer\'s time zone. Photograph only from public places or with the owner\'s permission.</p>';
     }
+    if (R.explorerUI) h += R.explorerUI.dossierHtml(e);
     h += '<div class="sec">Ask for permission</div><p class="small muted">A polite template for architectural photography or research. Send it yourself through the owner\'s or operator\'s public contact channel; RELIC never sends messages or looks up private contact details.</p><textarea class="notes" id="permtpl" style="min-height:170px">' + esc(X.permissionTemplate(e)) + '</textarea><div class="toolbar"><button class="btn sm" data-act="copytpl">' + D().ICON.copy + ' Copy template</button></div>';
     return h;
   };
@@ -142,6 +143,7 @@
     const inv = el.querySelector('[data-act="investigate2"]'); if (inv) inv.addEventListener('click', () => X.investigate(e));
     const tm = el.querySelector('[data-act="time"]'); if (tm) tm.addEventListener('click', () => ctx.onOpenTime && ctx.onOpenTime(e));
     const s2 = el.querySelector('[data-act="save2"]'); if (s2) s2.addEventListener('click', () => { R.store.saveItem(e); X.render(X.host, e, ctx); ctx.onChange && ctx.onChange(); });
+    if (R.explorerUI && el.querySelector('[data-xact]')) R.explorerUI.bindDossier(el, e);
     const ct = el.querySelector('[data-act="copytpl"]'); if (ct) ct.addEventListener('click', () => D().copy(el.querySelector('#permtpl').value));
     el.querySelectorAll('[data-split]').forEach((b) => b.addEventListener('click', () => ctx.onSplit(b.dataset.split)));
     el.querySelectorAll('[data-merge]').forEach((b) => b.addEventListener('click', () => ctx.onMerge(e, b.dataset.merge)));
