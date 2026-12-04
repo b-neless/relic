@@ -1,0 +1,21 @@
+        Info Looking up installed tauri packages to check mismatched versions...
+[1m[92m    Updating[0m crates.io index
+[1m[92m     Locking[0m 498 packages to highest compatible versions
+[1m[92m      Adding[0m keyring v3.6.3 [1m[93m(available: v4.2.0)[0m
+[1m[92m      Adding[0m reqwest v0.12.28 [1m[93m(available: v0.13.5)[0m
+[1m[92m      Adding[0m rusqlite v0.32.1 [1m[93m(available: v0.43.0)[0m
+[1m[92m      Adding[0m target-lexicon v0.13.5 [1m[93m(available: v0.13.6)[0m
+[1m[92m   Compiling[0m relic v0.2.0 (D:\a\relic\relic\src-tauri)
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 3m 10s
+       Built application at: D:\a\relic\relic\src-tauri\target\release\relic.exe
+        Info Patching D:\a\relic\relic\src-tauri\target\release\relic.exe with bundle type information: nsis
+ Downloading https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip
+        Info validating hash
+        Info extracting NSIS
+ Downloading https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip
+        Info validating hash
+        Info Target: x64
+     Running makensis to produce D:\a\relic\relic\src-tauri\target\release\bundle\nsis\RELIC_0.2.0_x64-setup.exe
+    Finished 1 bundle at:
+        D:\a\relic\relic\src-tauri\target\release\bundle\nsis\RELIC_0.2.0_x64-setup.exe (3.18 MiB)
+
