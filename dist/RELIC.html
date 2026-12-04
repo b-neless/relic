@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://upload.wikimedia.org https://tile.openstreetmap.org https://api.maptiler.com; font-src 'self' data:; worker-src blob:; child-src blob:; connect-src https://api.postcodes.io https://nominatim.openstreetmap.org https://overpass-api.de https://query.wikidata.org https://www.wikidata.org https://commons.wikimedia.org https://en.wikipedia.org https://services-eu1.arcgis.com https://services2.arcgis.com https://inspire.hes.scot https://datamap.gov.wales https://www.planning.data.gov.uk https://api.gdeltproject.org https://tiles.openfreemap.org https://api.maptiler.com https://tile.openstreetmap.org">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://tile.openstreetmap.org https://api.maptiler.com; font-src 'self' data:; worker-src blob:; child-src blob:; connect-src https://api.postcodes.io https://nominatim.openstreetmap.org https://overpass-api.de https://query.wikidata.org https://www.wikidata.org https://commons.wikimedia.org https://en.wikipedia.org https://services-eu1.arcgis.com https://services2.arcgis.com https://inspire.hes.scot https://datamap.gov.wales https://www.planning.data.gov.uk https://api.gdeltproject.org https://tiles.openfreemap.org https://api.maptiler.com https://tile.openstreetmap.org">
 <title>RELIC</title>
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAABYlAAAWJQFJUiTwAAADWklEQVRYhdWXS0wTURSGu4dkZphpy0MIb5QWXCjyVCiJUgoWgRIlCjY+EMQFykaIhSgg4sKgUVATQ8CgiVKjwUdUNFFxwcKChahRo2J8LRVd85t7YscCJbYVh3iTk/s65z/f3LmTzFGp3FqANkDDiUIrLwqjnMj/4CUBC2GkJQoOThRaWA6Vp8apg8o4iZ9aqKTzwkj8FKcOssxJzkvC9L9O7mbTMkQAO3YFntzDSXwLDA5Uq+id+yEQFROGlSviydjYv7shHGIAY74ELdUnoHbPDgz0tmPYvp/sUu9h7K7djgRdvG8QouBQcSL/3RvnmLhoHO88jA9vnuLL+wm8fDokA7xy3qc1ttd5rA1RsVFeX0iVN45pGSkYHbmHz5Pj6O05ibV5BgSHalC300jGxuuMuejtOUU+jpEhivFGW/Unh6TlOrxwPsarZyNYbzb+UdC8wUS+z53D0Ccn/h1AkEbE/btXMPnagWxDpryuS9XDWGFCcU0pmbEiH4mr9PJ+dm4Wxdy7bScNvwGs1nJ6t3vrqmkuhapRYC1EdrEBS2LCkWNIQXbOSoTHhiOnxACTtRBSiJp86/fVUGzl1o3+A9wcvIhxxwNoQrQ0Z8n1aUny/tGWKnQc2inP2Z5pawGNNaFaTIw9wvVr/f4BRMZG4tM7J91q17GzJ3f3uXWhATcvNMxYM5TmYlmKjsbsq/n41omI6AjfAbLWpNMRVlVV0py98yUxv4VSU5PlzzA9Y7m8zl5H3pZ8GlfvspJG5uo03wHMG0wUbCkrojm7bO77bU3bZIBW27YZey5fFss0mJbPAMUlhRTMek8AN/obcfdqFxkbewKYrbFgAMFhWtwZ7MbmzaXYUmGhMVtTDICXBNjabBiw9+GyvQ8HWm3KngDP7khZEU6fP0tmLjMrDxAVF43uvjMEEJ0QqzwALwloOtIMW3vz3FilAErKLSguL108gDhdAtmiAfDzxf5XANw8f8RKALA/YxWrgtwXJa2I+hoTujqqMP7wHPUH6orQdaKGem/M5euuwTSZtoefUqHFE0B74yYM2Y9Q723i2eau4QmAE4WDi1iYCF8DQwIlV2lmUbw0C+JKZteHFnYplHjyOcldjdVqrFziReGJtwWLV0mZFmkKB+Vj/9V+AkXg5Sb04c2xAAAAAElFTkSuQmCC">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -381,7 +381,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   </div>
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0'; RELIC.BUILD = '2026-12-04T12:42:38.662Z';</script>
+<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0'; RELIC.BUILD = '2026-12-04T12:47:52.743Z';</script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>/* src/core/util.js */
 /* RELIC core utilities. Classic script: attaches to globalThis.RELIC so it runs
@@ -2100,8 +2100,18 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
           events.push({ date: dis, type: demol ? 'demolition' : 'end', label: demol ? 'Demolished (Wikidata P576)' : 'End date recorded (Wikidata P576: dissolved, abolished or demolished)' });
           claims.push({ kind: 'status', value: demol ? 'demolished' : 'historical-record', subject: 'structure', date: dis, dateKind: 'event', text: demol ? 'Wikidata demolition date ' + U().fmtDate(dis) : 'Wikidata records an end date (' + U().fmtDate(dis) + ') without saying whether that was closure, dissolution or demolition.' });
         }
+        // Heritage reuse: "decommissioned" on an item Wikidata also classes as a heritage railway or museum describes its ORIGINAL use (Severn Valley Railway, seen live).
+        const heritageUse = classes.find((c) => /heritage railway|museum|tourist attraction|visitor attraction/i.test(c));
+        const closedStates = claims.filter((c) => c.kind === 'status' && /reported-disused|reported-closed/.test(c.value) && !c.date);
+        if (heritageUse && closedStates.length) {
+          closedStates.forEach((c) => { c.value = 'repurposed'; c.text = c.text + '. Read as the original use: Wikidata also classes it as a ' + heritageUse + '.'; });
+          claims.push({ kind: 'access', value: 'public-attraction', text: 'Wikidata classes this as a ' + heritageUse + '. Confirm opening with the operator.' });
+        } else if (closedStates.length && ope && parseInt(ope, 10) >= 1950 && !clo && !dis) {
+          // An undated "decommissioned" next to a modern official opening date cannot be ordered: say so instead of guessing.
+          claims.push({ kind: 'status', value: 'uncertain', subject: 'structure', date: ope, dateKind: 'event', text: 'Wikidata gives an official opening in ' + U().fmtDate(ope) + ' and an undated closed or decommissioned state; the order cannot be determined from these sources.' });
+        }
         const heritage = (v('heritage') || '').split('|').filter(Boolean);
-        const isAttraction = classes.some((c) => /museum|tourist attraction|visitor attraction|heritage railway|historic house museum|show cave/i.test(c)) && !claims.some((c) => /closed|disused|derelict|demolished/.test(c.value));
+        const isAttraction = classes.some((c) => /museum|tourist attraction|visitor attraction|heritage railway|historic house museum|show cave/i.test(c)) && !claims.some((c) => /closed|disused|derelict|demolished/.test(c.value)) && !claims.some((c) => c.kind === 'access');
         if (isAttraction) claims.push({ kind: 'access', value: 'public-attraction', text: 'Wikidata classifies this as: ' + classes.filter((c) => /museum|attraction|railway|cave/i.test(c)).join(', ') + '. Confirm opening with the operator.' });
         let cats = U().uniq(classes.flatMap((c) => T().fromText(c)));
         if (!cats.length) cats = T().fromText(label, true);
@@ -2190,7 +2200,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     run: async (a, ctx) => {
       const wkt = G().toWKT(G().simplifyGeometry(a.geometry, 80));
       const url = 'https://www.planning.data.gov.uk/entity.geojson?' + H().qs({ dataset: 'brownfield-land', geometry: wkt, geometry_relation: 'intersects', limit: 500 });
-      const j = await H().json(url, { signal: ctx.signal, timeoutMs: 40000 });
+      const j = await H().json(url, { signal: ctx.signal, timeoutMs: 60000 });
       const feats = j.features || [];
       const recs = feats.map((f) => {
         const p = f.properties || {}, pt = firstPoint(f.geometry);

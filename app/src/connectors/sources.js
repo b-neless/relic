@@ -178,8 +178,18 @@
           events.push({ date: dis, type: demol ? 'demolition' : 'end', label: demol ? 'Demolished (Wikidata P576)' : 'End date recorded (Wikidata P576: dissolved, abolished or demolished)' });
           claims.push({ kind: 'status', value: demol ? 'demolished' : 'historical-record', subject: 'structure', date: dis, dateKind: 'event', text: demol ? 'Wikidata demolition date ' + U().fmtDate(dis) : 'Wikidata records an end date (' + U().fmtDate(dis) + ') without saying whether that was closure, dissolution or demolition.' });
         }
+        // Heritage reuse: "decommissioned" on an item Wikidata also classes as a heritage railway or museum describes its ORIGINAL use (Severn Valley Railway, seen live).
+        const heritageUse = classes.find((c) => /heritage railway|museum|tourist attraction|visitor attraction/i.test(c));
+        const closedStates = claims.filter((c) => c.kind === 'status' && /reported-disused|reported-closed/.test(c.value) && !c.date);
+        if (heritageUse && closedStates.length) {
+          closedStates.forEach((c) => { c.value = 'repurposed'; c.text = c.text + '. Read as the original use: Wikidata also classes it as a ' + heritageUse + '.'; });
+          claims.push({ kind: 'access', value: 'public-attraction', text: 'Wikidata classes this as a ' + heritageUse + '. Confirm opening with the operator.' });
+        } else if (closedStates.length && ope && parseInt(ope, 10) >= 1950 && !clo && !dis) {
+          // An undated "decommissioned" next to a modern official opening date cannot be ordered: say so instead of guessing.
+          claims.push({ kind: 'status', value: 'uncertain', subject: 'structure', date: ope, dateKind: 'event', text: 'Wikidata gives an official opening in ' + U().fmtDate(ope) + ' and an undated closed or decommissioned state; the order cannot be determined from these sources.' });
+        }
         const heritage = (v('heritage') || '').split('|').filter(Boolean);
-        const isAttraction = classes.some((c) => /museum|tourist attraction|visitor attraction|heritage railway|historic house museum|show cave/i.test(c)) && !claims.some((c) => /closed|disused|derelict|demolished/.test(c.value));
+        const isAttraction = classes.some((c) => /museum|tourist attraction|visitor attraction|heritage railway|historic house museum|show cave/i.test(c)) && !claims.some((c) => /closed|disused|derelict|demolished/.test(c.value)) && !claims.some((c) => c.kind === 'access');
         if (isAttraction) claims.push({ kind: 'access', value: 'public-attraction', text: 'Wikidata classifies this as: ' + classes.filter((c) => /museum|attraction|railway|cave/i.test(c)).join(', ') + '. Confirm opening with the operator.' });
         let cats = U().uniq(classes.flatMap((c) => T().fromText(c)));
         if (!cats.length) cats = T().fromText(label, true);
@@ -268,7 +278,7 @@
     run: async (a, ctx) => {
       const wkt = G().toWKT(G().simplifyGeometry(a.geometry, 80));
       const url = 'https://www.planning.data.gov.uk/entity.geojson?' + H().qs({ dataset: 'brownfield-land', geometry: wkt, geometry_relation: 'intersects', limit: 500 });
-      const j = await H().json(url, { signal: ctx.signal, timeoutMs: 40000 });
+      const j = await H().json(url, { signal: ctx.signal, timeoutMs: 60000 });
       const feats = j.features || [];
       const recs = feats.map((f) => {
         const p = f.properties || {}, pt = firstPoint(f.geometry);
