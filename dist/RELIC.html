@@ -395,7 +395,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   </div>
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0'; RELIC.BUILD = '2026-12-04T13:07:40.894Z';</script>
+<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.2.0';</script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>/* src/core/util.js */
 /* RELIC core utilities. Classic script: attaches to globalThis.RELIC so it runs
@@ -1744,6 +1744,182 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 
   P.DISCLAIMER = DISCLAIMER;
   R.report = P;
+})(globalThis.RELIC = globalThis.RELIC || {});
+
+</script>
+<script>/* src/core/explorer.js */
+/* RELIC explorer logic (pure): authorised-visit rules, permission status,
+   trip legs, and a small EXIF reader used to warn about and remove GPS data.
+   Rule from the brief: plans and visits are only for authorised destinations. */
+(function (R) {
+  'use strict';
+  const E = {};
+
+  E.PERMISSION_STATES = {
+    requested: 'Permission requested', awaiting: 'Awaiting response', granted: 'Permission granted',
+    refused: 'Permission refused', expired: 'Permission expired'
+  };
+
+  /* Effective permission status: a grant past its end date is expired. */
+  E.permissionStatus = (p, today) => {
+    if (!p) return null;
+    const t = today || new Date().toISOString().slice(0, 10);
+    if (p.status === 'granted' && p.validUntil && p.validUntil < t) return 'expired';
+    if (p.status === 'granted' && p.validFrom && p.validFrom > t) return 'awaiting';
+    return p.status;
+  };
+
+  /* Is a visit to this place authorised on a given date, and on what basis?
+     Public access must be evidenced by a source; otherwise a current written
+     permission or a dated heritage event recorded by the user is needed.
+     Building condition never counts. */
+  E.authorisation = (entity, opts) => {
+    const o = opts || {};
+    const date = o.date || new Date().toISOString().slice(0, 10);
+    if (!entity) return { ok: false, reason: 'Unknown location' };
+    if (entity.status && entity.status.key === 'demolished') return { ok: false, reason: 'Recorded as demolished: nothing to visit.' };
+    if (entity.sensitivity && entity.sensitivity.level !== 'ok') return { ok: false, reason: 'Hazardous or generalised location: RELIC never plans visits here.' };
+    const acc = entity.access ? entity.access.key : 'unknown';
+    if (/^(public-attraction|guided-tours|public-exterior)$/.test(acc) && entity.access.confidence !== 'Conflicting evidence') {
+      return { ok: true, basis: 'public', label: R.status ? R.status.ACCESS[acc] : acc, note: acc === 'public-exterior' ? 'Exterior viewing from public places only.' : 'Check opening times with the operator.' };
+    }
+    const perms = (o.permissions || []).filter((p) => p.entityId === entity.id);
+    const live = perms.find((p) => E.permissionStatus(p, date) === 'granted' && (!p.validFrom || p.validFrom <= date) && (!p.validUntil || p.validUntil >= date));
+    if (live) return { ok: true, basis: 'permission', label: 'Written permission', note: 'Scope: ' + (live.scope || 'not recorded') + (live.validUntil ? ' · until ' + live.validUntil : ''), permission: live };
+    const ev = (o.events || []).find((v) => v.entityId === entity.id && v.dateFrom <= date && (v.dateTo || v.dateFrom) >= date);
+    if (ev) return { ok: true, basis: 'event', label: ev.name, note: 'Only during the event: ' + ev.dateFrom + (ev.dateTo && ev.dateTo !== ev.dateFrom ? ' to ' + ev.dateTo : '') + (ev.booking ? ' · booking: ' + ev.booking : ''), event: ev };
+    return { ok: false, reason: 'No authorised access is recorded for ' + date + '. Add the owner\'s written permission or an official open-day event first.' };
+  };
+
+  /* Straight-line legs between consecutive stops (km). Never presented as a journey time. */
+  E.legs = (stops) => {
+    const out = [];
+    for (let i = 1; i < stops.length; i++) {
+      const a = stops[i - 1], b = stops[i];
+      out.push({ from: a.name, to: b.name, km: R.geo.haversineKm(a.lat, a.lon, b.lat, b.lon) });
+    }
+    return out;
+  };
+
+  /* Minimal EXIF reader for JPEG: capture date, camera, exposure and whether GPS is present. */
+  E.readExif = (buf) => {
+    const v = new DataView(buf);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return null;
+    let off = 2;
+    while (off + 4 < v.byteLength) {
+      const marker = v.getUint16(off), len = v.getUint16(off + 2);
+      if (marker === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) return parseTiff(v, off + 10);
+      if ((marker & 0xFF00) !== 0xFF00) break;
+      off += 2 + len;
+    }
+    return {};
+  };
+  const parseTiff = (v, t) => {
+    const le = v.getUint16(t) === 0x4949;
+    const u16 = (o) => v.getUint16(o, le), u32 = (o) => v.getUint32(o, le);
+    const out = {};
+    const str = (o, n) => { let s = ''; for (let i = 0; i < n - 1 && o + i < v.byteLength; i++) { const c = v.getUint8(o + i); if (!c) break; s += String.fromCharCode(c); } return s.trim(); };
+    const rat = (o) => { const a = u32(o), b = u32(o + 4); return b ? a / b : null; };
+    const read = (ifd, tags) => {
+      if (ifd + 2 > v.byteLength) return;
+      const n = u16(ifd);
+      for (let i = 0; i < n; i++) {
+        const e = ifd + 2 + i * 12; if (e + 12 > v.byteLength) break;
+        const tag = u16(e), type = u16(e + 2), cnt = u32(e + 4), valOff = cnt * ([0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8][type] || 1) > 4 ? t + u32(e + 8) : e + 8;
+        tags(tag, type, cnt, valOff);
+      }
+    };
+    read(t + u32(t + 4), (tag, type, cnt, o) => {
+      if (tag === 0x010F) out.make = str(o, cnt);
+      if (tag === 0x0110) out.model = str(o, cnt);
+      if (tag === 0x8769) read(t + u32(o), (tg, ty, c, oo) => {
+        if (tg === 0x9003) out.dateTime = str(oo, c);
+        if (tg === 0x829A) out.exposure = rat(oo);
+        if (tg === 0x829D) out.fNumber = rat(oo);
+        if (tg === 0x8827) out.iso = u16(oo);
+        if (tg === 0x920A) out.focalLength = rat(oo);
+      });
+      if (tag === 0x8825) out.hasGps = true;
+    });
+    return out;
+  };
+  E.cameraSummary = (x) => {
+    if (!x) return '';
+    const parts = [];
+    if (x.model) parts.push((x.make && !x.model.startsWith(x.make) ? x.make + ' ' : '') + x.model);
+    if (x.fNumber) parts.push('f/' + (Math.round(x.fNumber * 10) / 10));
+    if (x.exposure) parts.push(x.exposure >= 1 ? x.exposure + ' s' : '1/' + Math.round(1 / x.exposure) + ' s');
+    if (x.iso) parts.push('ISO ' + x.iso);
+    if (x.focalLength) parts.push(Math.round(x.focalLength) + ' mm');
+    return parts.join(' · ');
+  };
+  E.exifDate = (x) => x && x.dateTime ? x.dateTime.replace(/^(\d{4}):(\d{2}):(\d{2}).*/, '$1-$2-$3') : null;
+
+  E.DEFAULT_CHECKLIST = ['Camera and spare batteries', 'Memory cards with free space', 'Lens cloth', 'Tripod (check the site allows tripods)', 'Printed or saved permission or ticket', 'Opening times confirmed with the operator', 'Weather forecast checked', 'Travel and parking checked'];
+
+  R.explorer = E;
+})(globalThis.RELIC = globalThis.RELIC || {});
+
+</script>
+<script>/* src/storage/media.js */
+/* RELIC private media store (journal photos and videos) in IndexedDB.
+   Stays on this device. Falls back to memory (lost on close) if IndexedDB is unavailable. */
+(function (R) {
+  'use strict';
+  const M = { persistent: true };
+  const mem = new Map();
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res) => {
+    try {
+      const req = indexedDB.open('relic-media', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('files');
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => { M.persistent = false; res(null); };
+    } catch (e) { M.persistent = false; res(null); }
+  }));
+  const tx = async (mode, fn) => {
+    const db = await open();
+    if (!db) return fn(null);
+    return new Promise((res, rej) => {
+      const t = db.transaction('files', mode), s = t.objectStore('files');
+      const r = fn(s);
+      t.oncomplete = () => res(r && r.result !== undefined ? r.result : r);
+      t.onerror = () => rej(t.error);
+    });
+  };
+  M.put = async (blob, meta) => {
+    const id = R.util.uid('media');
+    const rec = { id, blob, type: blob.type, size: blob.size, name: (meta && meta.name) || id, addedAt: new Date().toISOString() };
+    const db = await open();
+    if (!db) { mem.set(id, rec); return id; }
+    await tx('readwrite', (s) => s.put(rec, id));
+    return id;
+  };
+  M.get = async (id) => {
+    const db = await open();
+    if (!db) return mem.get(id) || null;
+    return tx('readonly', (s) => s.get(id));
+  };
+  M.remove = async (id) => { const db = await open(); if (!db) { mem.delete(id); return; } await tx('readwrite', (s) => s.delete(id)); };
+  const urls = new Map();
+  M.url = async (id) => {
+    if (urls.has(id)) return urls.get(id);
+    const r = await M.get(id);
+    if (!r) return null;
+    const u = URL.createObjectURL(r.blob); urls.set(id, u); return u;
+  };
+  /* Re-encode an image through a canvas: the copy carries no EXIF, so no GPS location. */
+  M.strippedCopy = async (id, maxSide) => {
+    const r = await M.get(id);
+    if (!r || !/^image\//.test(r.type)) return null;
+    const bmp = await createImageBitmap(r.blob);
+    const scale = maxSide ? Math.min(1, maxSide / Math.max(bmp.width, bmp.height)) : 1;
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', 0.92));
+  };
+  R.media = M;
 })(globalThis.RELIC = globalThis.RELIC || {});
 
 </script>

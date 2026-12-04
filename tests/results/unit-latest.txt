@@ -45,5 +45,11 @@ PASS | Wikidata Jan 1 is year-only
 PASS | Exact day kept
 PASS | GDELT seendate parsed to day
 PASS | Entity report withholds generalised location
+PASS | Planner refuses a disused place with no permission (condition never implies access)
+PASS | Planner accepts a current written permission and rejects an expired one
+PASS | Planner accepts a dated open-day event only on its dates
+PASS | Planner accepts evidenced public access but never hazardous or demolished sites
+PASS | Trip legs are straight-line kilometres
+PASS | EXIF reader finds camera settings and GPS presence in a JPEG
 
-47/47 passed · 2026-12-04T13:07:41.022Z · node v22.23.5
+53/53 passed · 2026-12-04T13:10:28.455Z · node v22.23.5

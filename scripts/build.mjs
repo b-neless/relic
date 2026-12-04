@@ -1,8 +1,9 @@
 // Builds dist/RELIC.html: one self-contained file (styles, scripts and icon inlined).
 // MapLibre GL JS still loads from jsDelivr at a pinned version; map tiles and data are live.
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const app = path.join(root, 'app');
 let html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
 html = html.replace('<link rel="stylesheet" href="styles/relic.css">', () => '<style>\n' + fs.readFileSync(path.join(app, 'styles/relic.css'), 'utf8') + '\n</style>');

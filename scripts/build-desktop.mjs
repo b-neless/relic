@@ -2,9 +2,10 @@
 //  - MapLibre GL JS is vendored locally (no CDN at runtime),
 //  - the Content-Security-Policy allows Tauri IPC and no CDN; data requests go through the native client.
 // Usage: node scripts/build-desktop.mjs <path-to-maplibre-dist-folder>
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const vendorSrc = process.argv[2];
 let html = fs.readFileSync(path.join(root, 'dist', 'RELIC.html'), 'utf8');
 const out = path.join(root, 'desktop-dist');

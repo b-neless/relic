@@ -10,7 +10,7 @@ import { rec, article } from './fixtures/data-quality-cases.synthetic.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const core = path.join(here, '..', 'app', 'src', 'core');
 const ctx = vm.createContext({ console, setTimeout, clearTimeout, DOMException: class extends Error {} });
-for (const f of ['util', 'geo', 'taxonomy', 'lifecycle', 'news', 'status', 'resolve', 'safety', 'report']) {
+for (const f of ['util', 'geo', 'taxonomy', 'lifecycle', 'news', 'status', 'resolve', 'safety', 'report', 'explorer']) {
   vm.runInContext(fs.readFileSync(path.join(core, f + '.js'), 'utf8'), ctx, { filename: f + '.js' });
 }
 const R = ctx.RELIC;
@@ -205,6 +205,66 @@ test('Entity report withholds generalised location', () => {
   const md = R.report.entityMarkdown(entities[0]);
   assert.match(md, /generalised/);
   assert.doesNotMatch(md, /example\.invalid/);
+});
+
+/* ---------- explorer: authorised visits only ---------- */
+const ent = (o) => Object.assign({ id: 'e1', name: 'Synthetic Mill', status: { key: 'disused' }, access: { key: 'unknown', confidence: 'Unknown' }, sensitivity: { level: 'ok' } }, o || {});
+test('Planner refuses a disused place with no permission (condition never implies access)', () => {
+  const a = R.explorer.authorisation(ent(), { date: '2026-12-10' });
+  assert.equal(a.ok, false);
+  assert.match(a.reason, /No authorised access/);
+});
+test('Planner accepts a current written permission and rejects an expired one', () => {
+  const perm = { entityId: 'e1', status: 'granted', scope: 'Ground floor, daylight', validFrom: '2026-12-01', validUntil: '2026-12-31' };
+  assert.equal(R.explorer.authorisation(ent(), { date: '2026-12-10', permissions: [perm] }).basis, 'permission');
+  assert.equal(R.explorer.authorisation(ent(), { date: '2027-01-05', permissions: [perm] }).ok, false);
+  assert.equal(R.explorer.permissionStatus(perm, '2027-01-05'), 'expired');
+  assert.equal(R.explorer.permissionStatus({ status: 'refused' }, '2026-12-10'), 'refused');
+});
+test('Planner accepts a dated open-day event only on its dates', () => {
+  const ev = { entityId: 'e1', name: 'Synthetic Heritage Open Day', dateFrom: '2026-12-12', dateTo: '2026-12-13' };
+  assert.equal(R.explorer.authorisation(ent(), { date: '2026-12-12', events: [ev] }).basis, 'event');
+  assert.equal(R.explorer.authorisation(ent(), { date: '2026-12-14', events: [ev] }).ok, false);
+});
+test('Planner accepts evidenced public access but never hazardous or demolished sites', () => {
+  assert.equal(R.explorer.authorisation(ent({ access: { key: 'public-attraction', confidence: 'Likely' } })).basis, 'public');
+  assert.equal(R.explorer.authorisation(ent({ access: { key: 'public-attraction', confidence: 'Likely' }, sensitivity: { level: 'generalised' } })).ok, false);
+  assert.equal(R.explorer.authorisation(ent({ status: { key: 'demolished' } })).ok, false);
+  assert.equal(R.explorer.authorisation(ent({ access: { key: 'public-attraction', confidence: 'Conflicting evidence' } }), { date: '2026-12-10' }).ok, false);
+});
+test('Trip legs are straight-line kilometres', () => {
+  const l = R.explorer.legs([{ name: 'A', lat: 52.0, lon: -2.0 }, { name: 'B', lat: 52.1, lon: -2.0 }]);
+  assert.equal(l.length, 1);
+  assert.ok(Math.abs(l[0].km - 11.12) < 0.05, String(l[0].km));
+});
+test('EXIF reader finds camera settings and GPS presence in a JPEG', () => {
+  // SYNTHETIC: a minimal hand-built JPEG APP1/EXIF segment (big-endian TIFF), no image data.
+  const b = []; const w16 = (v) => b.push(v >> 8 & 255, v & 255); const w32 = (v) => { w16(v >>> 16); w16(v & 65535); };
+  w16(0xFFD8); w16(0xFFE1); const lenAt = b.length; w16(0); w32(0x45786966); w16(0);
+  const t = b.length; w16(0x4D4D); w16(42); w32(8);
+  // IFD0 at 8: 3 entries (Model, ExifIFD, GPS)
+  w16(3);
+  const model = 'SYNTH CAM\0';
+  w16(0x0110); w16(2); w32(model.length); w32(8 + 2 + 3 * 12 + 4);
+  w16(0x8769); w16(4); w32(1); w32(8 + 2 + 3 * 12 + 4 + model.length);
+  w16(0x8825); w16(4); w32(1); w32(0);
+  w32(0);
+  for (const c of model) b.push(c.charCodeAt(0));
+  // Exif IFD: ISO 400 + DateTimeOriginal
+  const dt = '2026:11:02 10:15:00\0';
+  w16(2);
+  w16(0x8827); w16(3); w32(1); w16(400); w16(0);
+  const here2 = b.length - t; w16(0x9003); w16(2); w32(dt.length); w32(here2 + 12 + 4);
+  w32(0);
+  for (const c of dt) b.push(c.charCodeAt(0));
+  const len = b.length - lenAt; b[lenAt] = len >> 8; b[lenAt + 1] = len & 255;
+  w16(0xFFD9);
+  const x = R.explorer.readExif(new Uint8Array(b).buffer);
+  assert.equal(x.model, 'SYNTH CAM');
+  assert.equal(x.iso, 400);
+  assert.equal(x.hasGps, true);
+  assert.equal(R.explorer.exifDate(x), '2026-11-02');
+  assert.match(R.explorer.cameraSummary(x), /ISO 400/);
 });
 
 const pass = results.filter((r) => r[0] === 'PASS').length;

@@ -24,4 +24,4 @@ PASS | After reload: cached results restored and labelled | {"saved":1,"cached":
 PASS | After reload: last workspace restored | library
 PASS | No uncaught script errors | 
 
-25/25 passed · 2026-12-04T13:07:44.675Z · SYNTHETIC FIXTURES, offline
+25/25 passed · 2026-12-04T13:10:36.170Z · SYNTHETIC FIXTURES, offline

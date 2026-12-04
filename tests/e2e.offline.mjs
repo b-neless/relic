@@ -4,12 +4,13 @@
  * pipeline, filters, dossier, save, collection, export, reload persistence)
  * without network access. Live data is verified separately (docs/TESTING.md).
  * Run: node scripts/build.mjs && node tests/e2e.offline.mjs */
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 const require = createRequire('/opt/npm-tools/node_modules/');
 const { chromium } = require('playwright');
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'tests', 'results');
 fs.mkdirSync(out, { recursive: true });
 
