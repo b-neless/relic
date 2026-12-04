@@ -145,6 +145,7 @@ select.ctl { padding-right: 26px; appearance: none; background-image: linear-gra
 .row:hover, .row.hl { background: var(--panel2); }
 .row.sel { background: #233024; box-shadow: inset 3px 0 0 var(--bronze); }
 :root[data-theme="light"] .row.sel { background: #e2ead9; }
+svg.mk { width: 20px; height: 20px; flex: none; }
 .row svg.mk { width: 20px; height: 20px; }
 .row .t { display: block; font-family: var(--display); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .m { display: block; font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
