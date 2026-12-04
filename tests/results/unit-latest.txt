@@ -1,0 +1,47 @@
+PASS | 1. Permanently closed business with a new tenant is repurposed, not abandoned
+PASS | 2. A relocated business does not make the building closed or derelict
+PASS | 3. A demolished building is demolished, grey, and never a visiting recommendation
+PASS | 4. An operational listed building stays operational
+PASS | 5. A structure under restoration shows newer restoration evidence over an older disused tag
+PASS | 6. A brownfield record stays a land parcel and is never a derelict building
+PASS | 7. Uncertain coordinates lower identity confidence and are flagged approximate
+PASS | 8. Two unrelated buildings with the same name are not merged
+PASS | 9. One building with several historical names resolves to one entity with aliases
+PASS | 10. Conflicting independent reports are labelled conflicting
+PASS | 11. A recent reopening after an old closure shows as reopened
+PASS | 12. A private residential address is withheld
+PASS | 13. A hazardous underground feature is generalised and links are withheld
+PASS | 14. A verified public heritage attraction is shown as a public visit
+PASS | Temporal: 2018 closure then 2023 conversion -> repurposed, both kept
+PASS | Syndicated copies of one story are one independent source
+PASS | Closed for the evening is not a status change
+PASS | Temporary closure
+PASS | Will close next year is future
+PASS | Administration is a business event only
+PASS | Converted chapel is repurposed
+PASS | Planned demolition is not demolition
+PASS | Demolished after fire
+PASS | Reopens to visitors
+PASS | Factory closes
+PASS | Being renovated is under renovation
+PASS | Preservation of former industrial site is not a closure
+PASS | railway=abandoned is abandoned
+PASS | demolished: prefix is demolished
+PASS | disused:shop is a business closure, not an empty building
+PASS | construction is never abandonment
+PASS | NL: Former industrial buildings in Yorkshire
+PASS | NL: Historic cinemas in Kent
+PASS | NL: Railway heritage around Manchester
+PASS | NL: Forgotten railway history near Birmingham
+PASS | NL: plain place name
+PASS | NL: Unusual heritage sites open to visitors
+PASS | NL: Disused architecture in Wales
+PASS | Haversine London to Birmingham ~163 km
+PASS | Point in radius polygon
+PASS | Nation boxes include NI for Belfast bbox
+PASS | Wikidata Jan 1 is year-only
+PASS | Exact day kept
+PASS | GDELT seendate parsed to day
+PASS | Entity report withholds generalised location
+
+45/45 passed · 2026-12-04T12:12:58.609Z · node v22.23.5

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://upload.wikimedia.org https://tile.openstreetmap.org https://api.maptiler.com; font-src 'self' data:; worker-src blob:; child-src blob:; connect-src https://api.postcodes.io https://nominatim.openstreetmap.org https://overpass-api.de https://query.wikidata.org https://www.wikidata.org https://commons.wikimedia.org https://en.wikipedia.org https://services-eu1.arcgis.com https://services2.arcgis.com https://inspire.hes.scot https://datamap.gov.wales https://www.planning.data.gov.uk https://api.gdeltproject.org https://tiles.openfreemap.org https://api.maptiler.com https://tile.openstreetmap.org">
+<title>RELIC</title>
+<link rel="icon" href="assets/icons/relic-32.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="styles/relic.css">
+</head>
+<body>
+<div class="app rail-wide" id="app">
+  <nav class="rail" aria-label="Main">
+    <a class="brand" id="brand" href="#" aria-label="RELIC home" onclick="return false"><b>RELIC</b></a>
+    <button class="nav" data-nav="home" data-icon="home" aria-current="page"><span>Home</span></button>
+    <button class="nav" data-nav="discover" data-icon="discover"><span>Discover</span></button>
+    <button class="nav" data-nav="news" data-icon="news"><span>News</span></button>
+    <button class="nav" data-nav="time" data-icon="time"><span>Time Machine</span></button>
+    <button class="nav" data-nav="library" data-icon="library"><span>Library</span></button>
+    <button class="nav" data-nav="sources" data-icon="sources"><span>Sources</span></button>
+    <div class="grow"></div>
+    <button class="nav" data-nav="settings" data-icon="settings"><span>Settings</span></button>
+    <button class="nav" id="railToggle" data-icon="menu" aria-label="Collapse or expand sidebar"><span>Collapse</span></button>
+    <div class="net" id="net" role="status"><i></i><span>Online</span></div>
+  </nav>
+  <div class="main">
+    <header class="topbar">
+      <form class="search" id="searchForm" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Search a UK town, postcode, county… or “former mills near Bradford”" aria-label="Search a UK area or ask a question" autocomplete="off">
+        <kbd title="Command palette">Ctrl K</kbd>
+      </form>
+      <div id="topctl" style="display:contents"></div>
+    </header>
+    <div class="views">
+      <section class="view" id="view-home" aria-label="Home"></section>
+      <section class="view workspace" id="view-discover" aria-label="Discover" hidden>
+        <div class="banner" id="cachedBanner" hidden><span id="cachedText"></span><button class="btn sm" id="rescan">Rescan now</button></div>
+        <div class="filterbar" id="filterbar" role="toolbar" aria-label="Filters"></div>
+        <div class="split" id="split">
+          <div class="mapwrap" id="mapwrap">
+            <div id="map" role="region" aria-label="Map of results. A list of the same results is in the panel."></div>
+            <div class="maptools" id="maptools"></div>
+            <div class="legend" id="legend" aria-label="Map legend"></div>
+            <div class="maphint" id="maphint" hidden role="status"></div>
+          </div>
+          <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize results panel" tabindex="0"></div>
+          <aside class="panel" id="panel" aria-label="Results and dossier">
+            <div class="panel-head" id="panelHead"></div>
+            <div class="panel-body" id="panelBody"></div>
+          </aside>
+        </div>
+        <div class="activity closed" id="activity">
+          <button class="act-head" id="actHead" aria-expanded="false" aria-controls="actBody"><span id="actTitle">No research running</span><span class="bar"><i id="actBar" style="width:0"></i></span><span class="small muted">Research activity</span></button>
+          <div class="act-body" id="actBody"><div><div class="sec">Pipeline</div><ul class="stages" id="stages"></ul></div><div><div class="sec">Sources</div><ul class="srcs" id="srcs" aria-live="polite"></ul></div></div>
+        </div>
+      </section>
+      <section class="view" id="view-news" aria-label="News" hidden></section>
+      <section class="view" id="view-time" aria-label="Time Machine" hidden></section>
+      <section class="view" id="view-library" aria-label="Library" hidden></section>
+      <section class="view" id="view-sources" aria-label="Sources" hidden></section>
+      <section class="view" id="view-settings" aria-label="Settings" hidden></section>
+    </div>
+  </div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0';</script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="src/core/util.js"></script>
+<script src="src/core/geo.js"></script>
+<script src="src/core/taxonomy.js"></script>
+<script src="src/core/lifecycle.js"></script>
+<script src="src/core/news.js"></script>
+<script src="src/core/status.js"></script>
+<script src="src/core/resolve.js"></script>
+<script src="src/core/safety.js"></script>
+<script src="src/core/store.js"></script>
+<script src="src/core/report.js"></script>
+<script src="src/connectors/http.js"></script>
+<script src="src/connectors/geocode.js"></script>
+<script src="src/connectors/sources.js"></script>
+<script src="src/connectors/enrich.js"></script>
+<script src="src/pipeline.js"></script>
+<script src="src/ui/dom.js"></script>
+<script src="src/ui/mapstyles.js"></script>
+<script src="src/ui/mapview.js"></script>
+<script src="src/ui/dossier.js"></script>
+<script src="src/ui/views.js"></script>
+<script src="src/ui/app.js"></script>
+<script>RELIC.app.boot();</script>
+</body>
+</html>

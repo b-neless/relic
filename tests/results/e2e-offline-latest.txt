@@ -1,0 +1,27 @@
+PASS | Home renders without a search | 
+PASS | Map unavailable offline falls back to list with explanation | 
+PASS | Ambiguous place name shows a choice (2 candidates) | 
+PASS | Pipeline completed every stage | done,done,done,skipped,done,done,done,done,done,done,done,done,done,done,done,done,done
+PASS | Private house withheld | {"Private residential property":1}
+PASS | Adit generalised | {"Hazardous underground feature":1}
+PASS | OSM + Wikidata + NHLE + HAR records merged into one Carpet Works entity | Former Regal Cinema, Synthetown | Synthetown Carpet Works | Synthetown Museum of Industry (synthetic) | Synthetic Old Level | Synthetown Branch Line (synthetic) | Synthetown Gasholder
+PASS | Scotland/Wales/NI registers marked not applicable for an English area | {"osm":"ok","wikidata":"ok","nhle":"ok","har":"ok","hes":"not-applicable","cadw":"not-applicable","hed":"not-applicable","planning":"not-searched","gdelt":"ok"}
+PASS | Planning data not searched in quick mode | 
+PASS | Results list rendered | 6 rows
+PASS | Dossier shows separate status and access assessments | 
+PASS | Carpet works status reflects newer restoration approval? (planning approval must NOT set status) | Reported derelict Strong evidence
+PASS | Timeline lists dated events | 
+PASS | Evidence lists linking reasons | 
+PASS | Location saved and added to a new collection | {"saved":1,"cols":[1]}
+PASS | Area report downloaded with coverage table and disclaimer | 7075 chars
+PASS | Report never contains the generalised adit link | 
+PASS | News view hides the transient "closed for the evening" story by default | 
+PASS | News view shows classified closure | 
+PASS | Sources view shows coverage table | 
+PASS | Ctrl+K palette navigates | 
+PASS | After reload: saved location persists | 
+PASS | After reload: cached results restored and labelled | {"saved":1,"cached":true,"n":6,"view":"library"}
+PASS | After reload: last workspace restored | library
+PASS | No uncaught script errors | 
+
+25/25 passed · 2026-12-04T12:13:01.265Z · SYNTHETIC FIXTURES, offline

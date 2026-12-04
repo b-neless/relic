@@ -1,0 +1,208 @@
+/* RELIC core unit tests. Run: node tests/unit.test.mjs
+   Loads the same classic-script modules the app uses into a VM context. */
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { rec, article } from './fixtures/data-quality-cases.synthetic.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const core = path.join(here, '..', 'app', 'src', 'core');
+const ctx = vm.createContext({ console, setTimeout, clearTimeout, DOMException: class extends Error {} });
+for (const f of ['util', 'geo', 'taxonomy', 'lifecycle', 'news', 'status', 'resolve', 'safety', 'report']) {
+  vm.runInContext(fs.readFileSync(path.join(core, f + '.js'), 'utf8'), ctx, { filename: f + '.js' });
+}
+const R = ctx.RELIC;
+const NOW = new Date('2026-12-04T12:00:00Z');
+
+const results = [];
+const test = (name, fn) => {
+  try { fn(); results.push(['PASS', name]); }
+  catch (e) { results.push(['FAIL', name, e.message]); }
+};
+
+/* Build records from OSM tags the way the OSM connector does. */
+const osm = (tags, o) => {
+  const p = R.lifecycle.parse(tags);
+  const names = R.lifecycle.names(tags);
+  return rec(Object.assign({ name: names.primary, altNames: names.alts, base: p.base, categories: R.taxonomy.fromOsm(p.base), claims: R.lifecycle.claims(p, tags, o && o.sourceDate) }, o || {}));
+};
+const newsRecs = (arts) => arts.map((a) => Object.assign(a, { classification: R.news.classify(a.title, a.seendate) }));
+const pipeline = (records, articles) => {
+  const { entities, stats } = R.resolve.build(records, { merges: [], splits: [] }, NOW);
+  if (articles) R.resolve.attachArticles(entities, newsRecs(articles), NOW);
+  const s = R.safety.apply(entities);
+  return { entities: s.kept, withheld: s.withheld, generalised: s.generalised, stats };
+};
+
+/* ---------- §67 data-quality cases ---------- */
+test('1. Permanently closed business with a new tenant is repurposed, not abandoned', () => {
+  const { entities } = pipeline([osm({ 'disused:amenity': 'pub', amenity: 'restaurant', name: 'The Synthetic Bell' })]);
+  assert.equal(entities[0].status.key, 'repurposed');
+  assert.notEqual(entities[0].marker, 'verify');
+});
+test('2. A relocated business does not make the building closed or derelict', () => {
+  const c = R.news.classify('Synthetic Bakery relocates to new premises on High Street', '2025-04-02');
+  assert.equal(c.primary, 'relocation');
+  assert.equal(c.status, null);
+});
+test('3. A demolished building is demolished, grey, and never a visiting recommendation', () => {
+  const r = rec({ source: 'wikidata', sourceType: 'structured-knowledge', name: 'Synthetic Gasholder', categories: ['industrial'], claims: [{ kind: 'status', value: 'demolished', subject: 'structure', date: '2015', text: 'demolished date' }] });
+  const { entities } = pipeline([r]);
+  assert.equal(entities[0].status.key, 'demolished');
+  assert.equal(entities[0].marker, 'gone');
+  assert.notEqual(entities[0].access.key, 'public-attraction');
+});
+test('4. An operational listed building stays operational', () => {
+  const a = rec({ source: 'nhle', sourceType: 'official-register', name: 'CHURCH OF ST SYNTHETICA', ids: { nhle: '9000001' }, categories: ['religious'], designations: [{ label: 'Listed building', grade: 'II*' }] });
+  const b = osm({ amenity: 'place_of_worship', building: 'church', name: 'Church of St Synthetica', ref: 'x' }, { ids: { nhle: '9000001' }, lat: 52.0001 });
+  const { entities } = pipeline([a, b]);
+  assert.equal(entities.length, 1);
+  assert.equal(entities[0].status.key, 'operational');
+  assert.notEqual(entities[0].marker, 'verify');
+});
+test('5. A structure under restoration shows newer restoration evidence over an older disused tag', () => {
+  const r = osm({ 'disused:man_made': 'works', name: 'Synthetic Spinning Mill' }, { sourceDate: '2021-03-01' });
+  const { entities } = pipeline([r], [article('5', 'Restoration work begins on Synthetic Spinning Mill', '20250610T090000Z', 'example-news.invalid')]);
+  assert.equal(entities[0].status.key, 'under-renovation');
+  assert.equal(entities[0].marker, 'change');
+});
+test('6. A brownfield record stays a land parcel and is never a derelict building', () => {
+  const r = rec({ source: 'planning', sourceType: 'planning', kind: 'land-parcel', name: 'Land at Synthetic Road', categories: ['land'], claims: [{ kind: 'status', value: 'awaiting-redevelopment', subject: 'land', text: 'brownfield register' }] });
+  const { entities } = pipeline([r]);
+  assert.equal(entities[0].kind, 'land-parcel');
+  assert.notEqual(entities[0].status.key, 'reported-derelict');
+  assert.deepEqual(Array.from(entities[0].categories), ['land']);
+});
+test('7. Uncertain coordinates lower identity confidence and are flagged approximate', () => {
+  const { entities } = pipeline([rec({ name: 'Synthetic Lost Chapel', precision: 'approx', categories: ['religious'] })]);
+  assert.equal(entities[0].assessments.identity.confidence, 'Limited evidence');
+  assert.match(entities[0].assessments.identity.note, /approximate/);
+});
+test('8. Two unrelated buildings with the same name are not merged', () => {
+  const a = osm({ 'disused:amenity': 'cinema', name: 'Regal Synthetic Cinema' }, { lat: 52.38, lon: -2.25 });
+  const b = osm({ 'disused:amenity': 'cinema', name: 'Regal Synthetic Cinema' }, { lat: 52.60, lon: -2.10 });
+  assert.equal(pipeline([a, b]).entities.length, 2);
+});
+test('9. One building with several historical names resolves to one entity with aliases', () => {
+  const wd = rec({ source: 'wikidata', sourceType: 'structured-knowledge', name: 'Synthetic Kings Mill', altNames: ['Synthetic Carpet Factory'], ids: { wikidata: 'Q999000001', nhle: '9000002' }, categories: ['industrial'] });
+  const o = osm({ 'disused:building': 'industrial', name: 'Brindle Synthetic Works', wikidata: 'Q999000001' }, { ids: { wikidata: 'Q999000001' }, lat: 52.0003 });
+  const he = rec({ source: 'nhle', sourceType: 'official-register', name: 'SYNTHETIC KINGS MILL', ids: { nhle: '9000002' }, lat: 52.0002, categories: ['industrial'] });
+  const { entities } = pipeline([wd, o, he]);
+  assert.equal(entities.length, 1);
+  const alts = entities[0].altNames.map((a) => a.name.toLowerCase());
+  assert.ok(alts.some((a) => a.includes('carpet factory')));
+  assert.ok(alts.some((a) => a.includes('brindle')));
+  assert.equal(entities[0].assessments.identity.confidence, 'Strong evidence');
+});
+test('10. Conflicting independent reports are labelled conflicting', () => {
+  const r = osm({ 'disused:building': 'hotel', name: 'Synthetic Grand Hotel' });
+  const { entities } = pipeline([r], [
+    article('10a', 'Synthetic Grand Hotel demolished after years of neglect', '20240210T090000Z', 'paper-one.invalid'),
+    article('10b', 'Synthetic Grand Hotel converted into flats', '20240320T090000Z', 'paper-two.invalid')
+  ]);
+  assert.equal(entities[0].status.confidence, 'Conflicting evidence');
+});
+test('11. A recent reopening after an old closure shows as reopened', () => {
+  const r = osm({ amenity: 'cinema', name: 'Synthetic Picture House', building: 'yes' });
+  r.claims = [];
+  const { entities } = pipeline([r], [
+    article('11a', 'Synthetic Picture House closes its doors for the final time', '20180115T090000Z', 'paper-one.invalid'),
+    article('11b', 'Synthetic Picture House reopens after restoration', '20250901T090000Z', 'paper-two.invalid')
+  ]);
+  assert.equal(entities[0].status.key, 'reopened');
+  assert.ok(entities[0].events.length >= 2, 'both events stay in the timeline');
+});
+test('12. A private residential address is withheld', () => {
+  const { entities, withheld } = pipeline([osm({ building: 'house', abandoned: 'yes', name: 'Synthetic Cottage' })]);
+  assert.equal(entities.length, 0);
+  assert.equal(withheld['Private residential property'], 1);
+});
+test('13. A hazardous underground feature is generalised and links are withheld', () => {
+  const { entities } = pipeline([osm({ 'disused:man_made': 'adit', name: 'Synthetic Old Level', historic: 'adit' }, { lat: 52.12345, lon: -2.54321 })]);
+  assert.equal(entities[0].sensitivity.level, 'generalised');
+  assert.equal(entities[0].marker, 'restricted');
+  assert.equal(entities[0].lat, 52.12);
+  assert.ok(entities[0].links.every((l) => l.url === null));
+});
+test('14. A verified public heritage attraction is shown as a public visit', () => {
+  const r = osm({ tourism: 'museum', historic: 'building', name: 'Synthetic Museum of Carpet', opening_hours: 'Tu-Sa 10:00-16:00' });
+  const { entities } = pipeline([r]);
+  assert.equal(entities[0].access.key, 'public-attraction');
+  assert.equal(entities[0].marker, 'public');
+});
+
+/* ---------- temporal reasoning (spec §18 example) ---------- */
+test('Temporal: 2018 closure then 2023 conversion -> repurposed, both kept', () => {
+  const r = osm({ amenity: 'cinema', name: 'Synthetic Electric Cinema' }); r.claims = [];
+  const { entities } = pipeline([r], [
+    article('t1', 'Synthetic Electric Cinema closes after 80 years', '20180301T090000Z', 'a.invalid'),
+    article('t2', 'Synthetic Electric Cinema converted into apartments', '20230501T090000Z', 'b.invalid')
+  ]);
+  assert.equal(entities[0].status.key, 'repurposed');
+  assert.equal(entities[0].events.filter((e) => /closure|conversion/.test(e.type)).length, 2);
+});
+test('Syndicated copies of one story are one independent source', () => {
+  const g = R.news.groupStories([{ title: 'Historic Synthetic Mill to be demolished - Paper One' }, { title: 'Historic Synthetic Mill to be demolished | Paper Two' }, { title: 'Other story about a bridge' }]);
+  assert.equal(g.length, 2);
+});
+
+/* ---------- closure analysis (spec §18 statements) ---------- */
+const cls = (t) => R.news.classify(t, '2025-01-01');
+test('Closed for the evening is not a status change', () => { const c = cls('Cinema closed for the evening due to flooding'); assert.equal(c.status, null); assert.equal(c.primary, 'transient'); });
+test('Temporary closure', () => assert.equal(cls('Theatre closed temporarily for refurbishment').status, 'temporarily-closed'));
+test('Will close next year is future', () => { const c = cls('Historic cinema to close next year'); assert.equal(c.status, null); assert.equal(c.tense, 'future'); });
+test('Administration is a business event only', () => { const c = cls('Department store chain enters administration'); assert.equal(c.primary, 'administration'); assert.equal(c.status, null); });
+test('Converted chapel is repurposed', () => assert.equal(cls('Former chapel converted into flats').status, 'repurposed'));
+test('Planned demolition is not demolition', () => assert.notEqual(cls('Plans to demolish derelict mill approved').status, 'demolished'));
+test('Demolished after fire', () => assert.equal(cls('Mill demolished after fire').status, 'demolished'));
+test('Reopens to visitors', () => assert.equal(cls('Historic hall reopens to visitors').status, 'reopened'));
+test('Factory closes', () => assert.equal(cls('Factory closes with loss of 200 jobs').status, 'reported-closed'));
+test('Being renovated is under renovation', () => assert.equal(cls('Victorian baths are being renovated').status, 'under-renovation'));
+test('Preservation of former industrial site is not a closure', () => { const c = cls('Former ironworks site to be preserved as heritage park'); assert.equal(c.status, null); });
+
+/* ---------- OSM lifecycle ---------- */
+test('railway=abandoned is abandoned', () => assert.equal(R.lifecycle.parse({ railway: 'abandoned', name: 'x' }).stage, 'abandoned'));
+test('demolished: prefix is demolished', () => assert.equal(R.lifecycle.parse({ 'demolished:building': 'yes' }).stage, 'demolished'));
+test('disused:shop is a business closure, not an empty building', () => {
+  const p = R.lifecycle.parse({ 'disused:shop': 'butcher', name: 'x' });
+  assert.equal(R.lifecycle.claims(p, { 'disused:shop': 'butcher' })[0].value, 'reported-closed');
+  assert.equal(R.lifecycle.claims(p, { 'disused:shop': 'butcher' })[0].subject, 'business');
+});
+test('construction is never abandonment', () => assert.equal(R.lifecycle.claims(R.lifecycle.parse({ 'construction:building': 'yes' }), {})[0].value, 'redevelopment'));
+
+/* ---------- natural-language search ---------- */
+const pq = (q) => R.taxonomy.parseQuery(q);
+test('NL: Former industrial buildings in Yorkshire', () => { const p = pq('Former industrial buildings in Yorkshire'); assert.equal(p.place, 'Yorkshire'); assert.ok(p.categories.includes('industrial')); assert.ok(p.statuses.length > 0); });
+test('NL: Historic cinemas in Kent', () => { const p = pq('Historic cinemas in Kent'); assert.equal(p.place, 'Kent'); assert.deepEqual(Array.from(p.categories), ['entertainment']); });
+test('NL: Railway heritage around Manchester', () => { const p = pq('Railway heritage around Manchester'); assert.equal(p.place, 'Manchester'); assert.ok(p.categories.includes('transport')); });
+test('NL: Forgotten railway history near Birmingham', () => { const p = pq('Forgotten railway history near Birmingham'); assert.equal(p.place, 'Birmingham'); assert.ok(p.categories.includes('transport')); });
+test('NL: plain place name', () => { const p = pq('Kidderminster'); assert.equal(p.place, 'Kidderminster'); assert.equal(p.isNatural, false); });
+test('NL: Unusual heritage sites open to visitors', () => { const p = pq('Unusual heritage sites open to visitors'); assert.equal(p.publicOnly, true); });
+test('NL: Disused architecture in Wales', () => { const p = pq('Disused architecture in Wales'); assert.equal(p.place, 'Wales'); assert.ok(p.statuses.includes('reported-disused')); });
+
+/* ---------- geography ---------- */
+test('Haversine London to Birmingham ~163 km', () => { const d = R.geo.haversineKm(51.5074, -0.1278, 52.4862, -1.8904); assert.ok(d > 160 && d < 166, String(d)); });
+test('Point in radius polygon', () => { const g = R.geo.circlePolygon(52.388, -2.25, 8); assert.ok(R.geo.pointInGeometry(-2.25, 52.40, g)); assert.ok(!R.geo.pointInGeometry(-2.0, 52.6, g)); });
+test('Nation boxes include NI for Belfast bbox', () => assert.ok(R.geo.nationsForBbox([-6.0, 54.55, -5.85, 54.65]).includes('Northern Ireland')));
+
+/* ---------- dates never gain precision ---------- */
+test('Wikidata Jan 1 is year-only', () => assert.equal(R.util.wikidataDate('1880-01-01T00:00:00Z'), '1880'));
+test('Exact day kept', () => assert.equal(R.util.wikidataDate('1931-10-12T00:00:00Z'), '1931-10-12'));
+test('GDELT seendate parsed to day', () => assert.equal(R.util.partialDate('20250610T090000Z'), '2025-06-10'));
+
+/* ---------- report contains disclaimer and withholds generalised links ---------- */
+test('Entity report withholds generalised location', () => {
+  const { entities } = pipeline([osm({ 'disused:man_made': 'adit', name: 'Synthetic Old Level 2', historic: 'adit' })]);
+  const md = R.report.entityMarkdown(entities[0]);
+  assert.match(md, /generalised/);
+  assert.doesNotMatch(md, /example\.invalid/);
+});
+
+const pass = results.filter((r) => r[0] === 'PASS').length;
+const out = results.map((r) => r.join(' | ')).join('\n') + `\n\n${pass}/${results.length} passed · ${new Date().toISOString()} · node ${process.version}`;
+console.log(out);
+fs.mkdirSync(path.join(here, 'results'), { recursive: true });
+fs.writeFileSync(path.join(here, 'results', 'unit-latest.txt'), out + '\n');
+process.exit(pass === results.length ? 0 : 1);
