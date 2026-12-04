@@ -4,7 +4,7 @@ PASS | Ambiguous place name shows a choice (2 candidates) |
 PASS | Pipeline completed every stage | done,done,done,skipped,done,done,done,done,done,done,done,done,done,done,done,done,done
 PASS | Private house withheld | {"Private residential property":1}
 PASS | Adit generalised | {"Hazardous underground feature":1}
-PASS | OSM + Wikidata + NHLE + HAR records merged into one Carpet Works entity | Former Regal Cinema, Synthetown | Synthetown Carpet Works | Synthetown Museum of Industry (synthetic) | Synthetic Old Level | Synthetown Branch Line (synthetic) | Synthetown Gasholder
+PASS | OSM + Wikidata + NHLE + HAR records merged into one Carpet Works entity | Former Regal Cinema, Synthetown | Synthetown Museum of Industry (synthetic) | Synthetic Old Level | Synthetown Branch Line (synthetic) | Synthetown Carpet Works | Synthetown Gasholder
 PASS | Scotland/Wales/NI registers marked not applicable for an English area | {"osm":"ok","wikidata":"ok","nhle":"ok","har":"ok","hes":"not-applicable","cadw":"not-applicable","hed":"not-applicable","planning":"not-searched","gdelt":"ok"}
 PASS | Planning data not searched in quick mode | 
 PASS | Results list rendered | 6 rows
@@ -13,7 +13,7 @@ PASS | Carpet works status reflects newer restoration approval? (planning approv
 PASS | Timeline lists dated events | 
 PASS | Evidence lists linking reasons | 
 PASS | Location saved and added to a new collection | {"saved":1,"cols":[1]}
-PASS | Area report downloaded with coverage table and disclaimer | 7075 chars
+PASS | Area report downloaded with coverage table and disclaimer | 7168 chars
 PASS | Report never contains the generalised adit link | 
 PASS | News view hides the transient "closed for the evening" story by default | 
 PASS | News view shows classified closure | 
@@ -24,4 +24,4 @@ PASS | After reload: cached results restored and labelled | {"saved":1,"cached":
 PASS | After reload: last workspace restored | library
 PASS | No uncaught script errors | 
 
-25/25 passed · 2026-12-04T12:31:53.567Z · SYNTHETIC FIXTURES, offline
+25/25 passed · 2026-12-04T12:36:25.967Z · SYNTHETIC FIXTURES, offline

@@ -381,7 +381,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   </div>
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0'; RELIC.BUILD = '2026-12-04T12:31:51.148Z';</script>
+<script>globalThis.RELIC = globalThis.RELIC || {}; RELIC.VERSION = '0.1.0'; RELIC.BUILD = '2026-12-04T12:36:23.543Z';</script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>/* src/core/util.js */
 /* RELIC core utilities. Classic script: attaches to globalThis.RELIC so it runs
@@ -1939,10 +1939,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   const yes = (v) => /^(y|yes|true|1)$/i.test(String(v == null ? '' : v).trim());
 
   /* Page through an ArcGIS layer politely; returns { features, capped }. */
-  const arcgisQuery = async (layerUrl, area, ctx, extra, maxPages) => {
+  const arcgisQuery = async (layerUrl, area, ctx, extra, maxPages, noPaging) => {
     const out = []; let offset = 0, capped = false;
-    for (let page = 0; page < (maxPages || 2); page++) {
-      const body = arcgisEnvelope(area.bbox) + '&' + H().qs(Object.assign({ outFields: '*', resultOffset: offset, resultRecordCount: 2000, where: '1=1' }, extra || {}));
+    for (let page = 0; page < (noPaging ? 1 : (maxPages || 2)); page++) {
+      // Some MapServer layers (HES) reject resultOffset/resultRecordCount ("Pagination is not supported").
+      const paging = noPaging ? {} : { resultOffset: offset, resultRecordCount: 2000 };
+      const body = arcgisEnvelope(area.bbox) + '&' + H().qs(Object.assign({ outFields: '*', where: '1=1' }, paging, extra || {}));
       // POST: category WHERE clauses can exceed URL length limits (HTTP 400 seen live on NHLE).
       const j = await H().json(layerUrl + '/query', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctx.signal, timeoutMs: 40000 });
       if (j.error) throw new (H().SourceError)('http', 'ArcGIS error: ' + (j.error.message || JSON.stringify(j.error)).slice(0, 160));
@@ -1950,6 +1952,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       out.push(...f);
       const exceeded = j.exceededTransferLimit || (j.properties && j.properties.exceededTransferLimit);
       if (!exceeded || f.length === 0) { capped = false; break; }
+      if (noPaging) { capped = true; break; }
       offset += f.length; capped = true;
     }
     return { features: out, capped };
@@ -1962,6 +1965,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     data: 'Lifecycle-tagged features (disused:, abandoned:, demolished:, was:), historic=* structures, ruins, disused railways, museums', api: 'Overpass QL (community-run public instance)', auth: 'None',
     licence: 'ODbL 1.0', attribution: '© OpenStreetMap contributors', rateLimit: 'Spaced ≥1 s; one query per scan; area capped at 3,000 km²', caching: 'Session cache; ODbL share-alike applies to derived databases', refresh: 'Live (minutes behind edits)', format: 'JSON',
     maxAreaKm2: 3000,
+    HERITAGE_USE: /amenity=(cinema|theatre|pub|bank|nightclub|library|townhall|hospital|school|college|university|place_of_worship|monastery|post_office|police|fire_station|courthouse|prison|bus_station|swimming_pool|public_bath|arts_centre|music_venue|casino|marketplace)|shop=(department_store|mall)|tourism=(museum|attraction|hotel)|craft=(brewery|distillery|pottery)/,
     applies: (a) => a.areaKm2 > C.osm.maxAreaKm2 ? { ok: false, state: 'skipped-budget', reason: 'Area is ' + Math.round(a.areaKm2).toLocaleString() + ' km²; RELIC limits Overpass queries to ' + C.osm.maxAreaKm2.toLocaleString() + ' km² to avoid overloading a community service. Narrow the area.' } : { ok: true },
     query: (a, deep) => {
       const b = a.bbox, bb = [b[1], b[0], b[3], b[2]].map((x) => x.toFixed(5)).join(',');
@@ -1982,7 +1986,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       const j = await H().json('https://overpass-api.de/api/interpreter', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctx.signal, timeoutMs: 75000 });
       if (j.remark && /runtime error|timed out|out of memory/i.test(j.remark) && !(j.elements || []).length) throw new (H().SourceError)('http', 'Overpass: ' + j.remark.slice(0, 140));
       const recs = [];
-      let dropped = 0;
+      let dropped = 0, smallBiz = 0, roadLines = 0;
       for (const el of j.elements || []) {
         const t = el.tags || {};
         const lat = el.lat != null ? el.lat : el.center && el.center.lat, lon = el.lon != null ? el.lon : el.center && el.center.lon;
@@ -1993,6 +1997,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
         if (!cats.length && nm.primary) cats = T().fromText(nm.primary, true);
         const interestingUnnamed = /^(castle|ruins|mill|watermill|windmill|kiln|lime_kiln|bunker|pillbox|fort|chapel|church|abbey|priory|railway_station|mine|mine_shaft|adit|icehouse|aqueduct|bridge|industrial|archaeological_site)$/.test(p.base.historic || '') || t.building === 'ruins' || /^(station|halt)$/.test(p.base.railway || '') && p.stage;
         if (!nm.primary && !interestingUnnamed) { dropped++; continue; }
+        // Closed everyday businesses (newsagents, cafés, salons, offices) are not heritage and are often named after people.
+        if (p.businessOnly && !p.currentUse && !t.historic && !t.heritage && !t.wikidata && !C.osm.HERITAGE_USE.test(Object.entries(p.base).filter(([k]) => /^(amenity|shop|office|tourism|craft|healthcare)$/.test(k)).map(([k, v]) => k + '=' + v).join(' '))) { smallBiz++; continue; }
+        // Old railway/tram ways reused as roads or paths carry the road's name, not the railway's.
+        if (el.type === 'way' && /^(disused|abandoned|razed|dismantled)$/.test(t.railway || '') && (t.highway || /\b(road|street|lane|avenue|way|drive|terrace|place|crescent|path|trail|walk|close|cycleway|footpath|greenway)$/i.test(nm.primary || ''))) { roadLines++; continue; }
         const what = p.base.historic || p.base.amenity || p.base.railway || p.base.man_made || p.base.building || p.base.landuse || 'feature';
         const stageWord = p.stage ? { disused: 'disused', abandoned: 'abandoned', demolished: 'demolished', razed: 'razed', removed: 'removed', destroyed: 'destroyed', was: 'former', ruins: 'ruined' }[p.stage] || '' : '';
         const name = nm.primary || ('Unnamed ' + (stageWord ? stageWord + ' ' : '') + String(what).replace(/_/g, ' '));
@@ -2017,7 +2025,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
           flags: { dwelling: T().DWELLING.has(p.base.building) && !p.base.amenity && !p.base.historic && !p.base.tourism, military: !!(t.landuse === 'military' || (t.military && !p.stage && !t.historic)), infrastructure: !!((t.power === 'plant' || t.power === 'substation') && !p.stage) }
         }));
       }
-      return { records: recs, note: (j.elements || []).length + ' OSM elements; ' + dropped + ' unnamed minor features skipped' };
+      return { records: recs, note: (j.elements || []).length + ' OSM elements; skipped ' + dropped + ' unnamed minor features, ' + smallBiz + ' closed everyday businesses (not heritage), ' + roadLines + ' old railway ways now named as roads or paths' };
     }
   };
 
@@ -2040,22 +2048,35 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       let note = '';
       if (r > C.wikidata.maxRadiusKm) { note = 'Radius capped at ' + C.wikidata.maxRadiusKm + ' km around the area centre (partial coverage).'; r = C.wikidata.maxRadiusKm; }
       const center = (a.radiusKm ? a.center : c);
-      const sparql = 'SELECT ?item ?itemLabel ?itemDescription ?coord (GROUP_CONCAT(DISTINCT ?classLabel;separator="|") AS ?classes) (GROUP_CONCAT(DISTINCT CONCAT(?stateLabel, "@", COALESCE(STR(?stFrom), "")); separator="|") AS ?states) (SAMPLE(?inception) AS ?inc) (SAMPLE(?dissolved) AS ?dis) (SAMPLE(?closed) AS ?clo) (SAMPLE(?opened) AS ?ope) (GROUP_CONCAT(DISTINCT ?herLabel;separator="|") AS ?heritage) (SAMPLE(?nhle) AS ?nhleId) (SAMPLE(?hes) AS ?hesId) (SAMPLE(?cadw) AS ?cadwId) (SAMPLE(?nib) AS ?nibId) (SAMPLE(?article) AS ?wp) (SAMPLE(?image) AS ?img) WHERE {' +
-        ' SERVICE wikibase:around { ?item wdt:P625 ?coord . bd:serviceParam wikibase:center "Point(' + center.lon.toFixed(5) + ' ' + center.lat.toFixed(5) + ')"^^geo:wktLiteral ; wikibase:radius "' + r.toFixed(2) + '" . }' +
-        ' FILTER(EXISTS{?item wdt:P5817 []} || EXISTS{?item wdt:P576 []} || EXISTS{?item wdt:P3999 []} || EXISTS{?item wdt:P1435 []})' +
+      const around = ' SERVICE wikibase:around { ?item wdt:P625 ?coord . bd:serviceParam wikibase:center "Point(' + center.lon.toFixed(5) + ' ' + center.lat.toFixed(5) + ')"^^geo:wktLiteral ; wikibase:radius "' + r.toFixed(2) + '" . }';
+      const ids = ' OPTIONAL { ?item wdt:P1216 ?nhle } OPTIONAL { ?item wdt:P709 ?hes } OPTIONAL { ?item wdt:P1459 ?cadw } OPTIONAL { ?item wdt:P1460 ?nib } OPTIONAL { ?article schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> } OPTIONAL { ?item wdt:P18 ?image }';
+      const idAgg = ' (SAMPLE(?nhle) AS ?nhleId) (SAMPLE(?hes) AS ?hesId) (SAMPLE(?cadw) AS ?cadwId) (SAMPLE(?nib) AS ?nibId) (SAMPLE(?article) AS ?wp) (SAMPLE(?image) AS ?img)';
+      // 1) Items with status statements: full detail.  2) Designated items without status: identifiers only (lighter; dense cities timed out live with one combined query).
+      const q1 = 'SELECT ?item ?itemLabel ?itemDescription ?coord (GROUP_CONCAT(DISTINCT ?classLabel;separator="|") AS ?classes) (GROUP_CONCAT(DISTINCT CONCAT(?stateLabel, "@", COALESCE(STR(?stFrom), "")); separator="|") AS ?states) (SAMPLE(?inception) AS ?inc) (SAMPLE(?dissolved) AS ?dis) (SAMPLE(?closed) AS ?clo) (SAMPLE(?opened) AS ?ope) (GROUP_CONCAT(DISTINCT ?herLabel;separator="|") AS ?heritage)' + idAgg + ' WHERE {' + around +
+        ' { ?item wdt:P5817 [] } UNION { ?item wdt:P576 [] } UNION { ?item wdt:P3999 [] }' +
         ' OPTIONAL { ?item wdt:P31 ?class . ?class rdfs:label ?classLabel . FILTER(LANG(?classLabel)="en") }' +
         ' OPTIONAL { ?item p:P5817 ?st . ?st ps:P5817 ?state . FILTER NOT EXISTS { ?st pq:P582 [] } OPTIONAL { ?st pq:P580 ?stFrom } ?state rdfs:label ?stateLabel . FILTER(LANG(?stateLabel)="en") }' +
         ' OPTIONAL { ?item wdt:P571 ?inception } OPTIONAL { ?item wdt:P576 ?dissolved } OPTIONAL { ?item wdt:P3999 ?closed } OPTIONAL { ?item wdt:P1619 ?opened }' +
-        ' OPTIONAL { ?item wdt:P1435 ?her . ?her rdfs:label ?herLabel . FILTER(LANG(?herLabel)="en") }' +
-        ' OPTIONAL { ?item wdt:P1216 ?nhle } OPTIONAL { ?item wdt:P709 ?hes } OPTIONAL { ?item wdt:P1459 ?cadw } OPTIONAL { ?item wdt:P1460 ?nib }' +
-        ' OPTIONAL { ?article schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> }' +
-        ' OPTIONAL { ?item wdt:P18 ?image }' +
-        ' SERVICE wikibase:label { bd:serviceParam wikibase:language "en,cy,gd,ga". } } GROUP BY ?item ?itemLabel ?itemDescription ?coord LIMIT 2500';
-      const j = await H().json('https://query.wikidata.org/sparql?' + H().qs({ query: sparql, format: 'json' }), { signal: ctx.signal, timeoutMs: 65000, headers: { Accept: 'application/sparql-results+json' } });
+        ' OPTIONAL { ?item wdt:P1435 ?her . ?her rdfs:label ?herLabel . FILTER(LANG(?herLabel)="en") }' + ids +
+        ' SERVICE wikibase:label { bd:serviceParam wikibase:language "en,cy,gd,ga". } } GROUP BY ?item ?itemLabel ?itemDescription ?coord LIMIT 1500';
+      const q2 = 'SELECT ?item ?itemLabel ?coord (SAMPLE(?herLabel) AS ?heritage) (SAMPLE(?classLabel) AS ?classes)' + idAgg + ' WHERE {' + around +
+        ' ?item wdt:P1435 ?her . FILTER NOT EXISTS { ?item wdt:P5817 [] } FILTER NOT EXISTS { ?item wdt:P576 [] } FILTER NOT EXISTS { ?item wdt:P3999 [] }' +
+        ' ?her rdfs:label ?herLabel . FILTER(LANG(?herLabel)="en") OPTIONAL { ?item wdt:P31 ?class . ?class rdfs:label ?classLabel . FILTER(LANG(?classLabel)="en") }' + ids +
+        ' SERVICE wikibase:label { bd:serviceParam wikibase:language "en,cy,gd,ga". } } GROUP BY ?item ?itemLabel ?coord LIMIT 3000';
+      const ask = (q) => H().json('https://query.wikidata.org/sparql?' + H().qs({ query: q, format: 'json' }), { signal: ctx.signal, timeoutMs: 65000, headers: { Accept: 'application/sparql-results+json' } });
+      const [r1, r2] = await Promise.allSettled([ask(q1), ask(q2)]);
+      if (r1.status === 'rejected' && r2.status === 'rejected') throw r1.reason;
+      const parts = [];
+      if (r1.status === 'rejected') parts.push('status query failed (' + r1.reason.message + ')');
+      if (r2.status === 'rejected') parts.push('designations query failed (' + r2.reason.message + ')');
+      const j = { results: { bindings: [].concat(r1.status === 'fulfilled' ? r1.value.results.bindings : [], r2.status === 'fulfilled' ? r2.value.results.bindings : []) } };
+      if (parts.length) note = (note ? note + ' ' : '') + 'Partial: ' + parts.join('; ') + '.';
       const recs = [];
+      const seenQ = new Set();
       for (const b of (j.results && j.results.bindings) || []) {
         const v = (k) => b[k] ? b[k].value : null;
         const qid = v('item').split('/').pop();
+        if (seenQ.has(qid)) continue; seenQ.add(qid);
         const label = v('itemLabel');
         if (!label || label === qid) continue;
         const m = (v('coord') || '').match(/Point\(([-\d.eE]+) ([-\d.eE]+)\)/);
@@ -2093,7 +2114,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
           details: [['Classes', classes.join(', ') || '—'], ['State of use', states.join(', ') || '—'], ['Heritage designation', heritage.join(', ') || '—']]
         }));
       }
-      return { records: recs, note: note || (recs.length + ' items with status, end-date or designation statements') };
+      return { records: recs, note: (note ? note + ' ' : '') + recs.length + ' items with status, end-date or designation statements' };
     }
   };
 
@@ -2198,22 +2219,23 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     licence: 'Open Government Licence v3.0', attribution: 'Contains Historic Environment Scotland and Ordnance Survey data © Historic Environment Scotland - Scottish Charity No. SC045925 © Crown copyright and database right 2026', rateLimit: 'Up to 2 pages per scan', caching: 'Session cache', refresh: 'Regular HES updates', format: 'GeoJSON',
     applies: (a) => a.nations.includes('Scotland') ? { ok: true } : { ok: false, state: 'not-applicable', reason: 'Scotland only' },
     run: async (a, ctx) => {
-      const { features, capped } = await arcgisQuery(HES_LAYER, a, ctx, {}, 2);
+      const { features, capped } = await arcgisQuery(HES_LAYER, a, ctx, {}, 1, true);
       const recs = features.map((f) => {
         const p = f.properties || {}, pt = firstPoint(f.geometry);
         if (!pt) return null;
-        const ref = pick(p, ['DES_REF', 'des_ref']); const title = pick(p, ['DES_TITLE', 'ENT_TITLE', 'des_title', 'NAME']);
+        // ENT_TITLE is the readable name ("Hillbank Mill, Alexander Street, Dundee"); DES_TITLE is the statutory address, often with former names ("… OR BLAKEY'S MILL").
+        const ref = pick(p, ['DES_REF', 'des_ref']); const title = pick(p, ['ENT_TITLE', 'DES_TITLE', 'des_title', 'NAME']); const statutory = pick(p, ['DES_TITLE', 'des_title']);
         if (!title) return null;
         const cat = pick(p, ['CATEGORY', 'category']); const desig = U().partialDate(pick(p, ['DESIGNATED', 'designated']));
         const link = pick(p, ['LINK', 'WEBLINK', 'link']);
         return base({
           id: 'hes:' + (ref || p.OBJECTID), source: 'hes', sourceName: 'Historic Environment Scotland', sourceType: 'official-register',
-          name: title, lat: pt[1], lon: pt[0], categories: T().fromText(title, true), ids: { hes: ref },
+          name: title, altNames: statutory && statutory !== title ? [statutory] : [], lat: pt[1], lon: pt[0], categories: R.resolve.MINOR.test(title) ? [] : U().uniq(T().fromText(title, true).concat(T().fromText(statutory || '', true))), ids: { hes: ref }, sourceDate: U().partialDate(pick(p, ['UPDATED'])),
           designations: [{ label: 'Listed building (Scotland)', grade: cat ? 'Category ' + cat : null, date: desig, ref }],
           events: desig ? [{ date: desig, type: 'designation', label: 'Listed' + (cat ? ' Category ' + cat : '') + ' (' + ref + ')' }] : [],
           url: link && /^https?:/.test(link) ? link : (ref ? 'https://portal.historicenvironment.scot/designation/' + ref : 'https://portal.historicenvironment.scot/'), linkLabel: ref || 'Designation',
           licence: 'OGL v3.0', attribution: C.hes.attribution,
-          details: [['Designation', ref || '—'], ['Category', cat || '—'], ['Note', 'Listing records special interest. It says nothing about current use, vacancy or access.']]
+          details: [['Designation', ref || '—'], ['Category', cat || '—'], ['Statutory address', statutory || '—'], ['Local authority', pick(p, ['LOCAL_AUTH']) || '—'], ['Position', pick(p, ['PRECISION']) || '—'], ['Note', 'Listing records special interest. It says nothing about current use, vacancy or access.']]
         });
       }).filter(Boolean);
       return { records: recs, capped, note: recs.length + ' listed buildings' };
