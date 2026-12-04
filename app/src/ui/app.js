@@ -338,9 +338,10 @@
     S.selectedId = null;
     $('#panelHead').innerHTML = '<h2>' + (S.job ? esc(S.job.area.label) : 'Research results') + '</h2>' +
       '<div class="seg" role="group" aria-label="Layout"><button data-lay="split" aria-pressed="' + (S.layout === 'split') + '" title="Map and list">' + D().ICON.discover + '</button><button data-lay="list" aria-pressed="' + (S.layout === 'list') + '" title="List only">' + D().ICON.list + '</button><button data-lay="map" aria-pressed="' + (S.layout === 'map') + '" title="Map only">' + D().ICON.expand + '</button></div>' +
-      (S.job ? '<button class="icon-btn" id="followArea" title="' + (R.watchUI.findFor(S.job.area) ? 'You follow this area (Explorer → Area Watch)' : 'Follow this area: re-check it while RELIC is open') + '" aria-label="Follow this area" aria-pressed="' + !!R.watchUI.findFor(S.job.area) + '">' + D().ICON.bell + '</button><button class="icon-btn" id="areaReport" title="Export area report" aria-label="Export area report">' + D().ICON.export + '</button>' : '');
+      (S.job ? '<button class="icon-btn" id="askArea" title="Ask RELIC about these results" aria-label="Ask RELIC about these results">' + D().ICON.ask + '</button>' : '') + (S.job ? '<button class="icon-btn" id="followArea" title="' + (R.watchUI.findFor(S.job.area) ? 'You follow this area (Explorer → Area Watch)' : 'Follow this area: re-check it while RELIC is open') + '" aria-label="Follow this area" aria-pressed="' + !!R.watchUI.findFor(S.job.area) + '">' + D().ICON.bell + '</button><button class="icon-btn" id="areaReport" title="Export area report" aria-label="Export area report">' + D().ICON.export + '</button>' : '');
     $('#panelHead').querySelectorAll('[data-lay]').forEach((b) => b.addEventListener('click', () => { S.layout = b.dataset.lay; A.applyLayout(); A.renderList(); }));
     if ($('#areaReport')) $('#areaReport').addEventListener('click', A.areaReport);
+    if ($('#askArea')) $('#askArea').addEventListener('click', () => R.assistantUI.open(null));
     if ($('#followArea')) $('#followArea').addEventListener('click', () => { const w = R.watchUI.findFor(S.job.area); if (w) { R.explorerUI.tab = 'watch'; A.go('explorer'); } else if (S.job.cancelled) D().toast('This research was cancelled; run it fully before following the area.', 'warn'); else { R.watchUI.follow(S.job); if (!S.selectedId) A.renderList(); } });
     if (!S.job) {
       body.innerHTML = '<div class="empty"><h3>Start with a place</h3><p>Search a UK town, city, village, postcode district or county above, or ask in plain words: <em>“former mills near Bradford”</em>, <em>“historic cinemas in Kent”</em>.</p><p class="small muted">RELIC queries official heritage registers, OpenStreetMap, Wikidata, planning data and news live, then shows how strong the evidence is for every place.</p></div>';
@@ -516,6 +517,10 @@
     const nav = [['home', 'Home'], ['discover', 'Discover map'], ['news', 'News'], ['time', 'Time Machine'], ['library', 'Library'], ['explorer', 'Explorer: journal, permissions, plans'], ['sources', 'Sources and coverage'], ['settings', 'Settings']].map(([v, l]) => ({ label: 'Go to ' + l, k: 'Navigate', run: () => A.go(v) }));
     const acts = [
       { label: 'New search', k: 'Action', run: () => { $('#q').focus(); $('#q').select(); } },
+      { label: 'Ask RELIC about the results or the open place', k: 'Action', run: () => R.assistantUI.open(S.selectedId ? A.findEntity(S.selectedId) : null) },
+      { label: 'Area Watch: followed areas', k: 'Action', run: () => { R.explorerUI.tab = 'watch'; A.go('explorer'); } },
+      { label: 'New journal entry', k: 'Action', run: () => R.explorerUI.journalDialog(null) },
+      { label: 'Record a permission', k: 'Action', run: () => R.explorerUI.permissionDialog(null) },
       { label: 'Export area report', k: 'Action', run: A.areaReport },
       { label: 'Toggle sidebar', k: 'Ctrl+B', run: () => $('#railToggle').click() },
       { label: 'Switch units to ' + (S.units === 'mi' ? 'kilometres' : 'miles'), k: 'Setting', run: () => A.setUnits(S.units === 'mi' ? 'km' : 'mi') },

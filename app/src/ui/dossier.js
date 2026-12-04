@@ -21,6 +21,7 @@
       '<div class="acts"><button class="btn sm ' + (saved ? '' : 'primary') + '" data-act="save">' + (saved ? D().ICON.saved + ' Saved' : D().ICON.save + ' Save') + '</button>' +
       '<button class="btn sm" data-act="collect">' + D().ICON.folder + ' Add to collection</button>' +
       '<button class="btn sm" data-act="investigate"' + (e.sensitivity && e.sensitivity.level !== 'ok' ? ' disabled' : '') + '>' + D().ICON.investigate + ' Investigate</button>' +
+      '<button class="btn sm" data-act="ask">' + D().ICON.ask + ' Ask</button>' +
       '<button class="btn sm" data-act="export">' + D().ICON.export + ' Report</button></div></div>' +
       '<div class="tabs" role="tablist">' + [['overview', 'Overview'], ['history', 'History'], ['evidence', 'Evidence (' + (e.records.length + (e.articles || []).length) + ')'], ['visiting', 'Visiting'], ['notes', 'My notes']].map(([k, l]) => '<button class="tab" role="tab" data-tab="' + k + '" aria-selected="' + (state.tab === k) + '">' + l + '</button>').join('') + '</div>' +
       '<div class="dbody" id="dbody" role="tabpanel"></div></div>';
@@ -31,6 +32,7 @@
     host.querySelector('[data-act="collect"]').addEventListener('click', () => X.collectDialog(e));
     host.querySelector('[data-act="investigate"]').addEventListener('click', () => X.investigate(e));
     host.querySelector('[data-act="export"]').addEventListener('click', () => X.exportDialog(e));
+    host.querySelector('[data-act="ask"]').addEventListener('click', () => R.assistantUI.open(e));
     X.body();
   };
 
@@ -127,7 +129,8 @@
   };
   X.permissionTemplate = (e) => 'Dear site manager,\n\nI research the history of historic buildings and would be grateful to know whether it might be possible to photograph ' + e.name + ' (' + (e.area || 'your site') + ') for non-commercial historical research, at a time convenient to you and under any conditions you set.\n\nI would follow any safety requirements, stay only where permitted, and am happy to share the photographs and research with you.\n\nKind regards,\n[Your name]\n[Your contact details]';
 
-  X.notes = (e) => {
+  X.notes = (e) => X.notesOnly(e) + X.correctionsHtml(e);
+  X.notesOnly = (e) => {
     const it = R.store.data().library[e.id];
     if (!it) return '<div class="empty"><h3>Private notes</h3><p>Save this location to keep notes, tags and collections. Everything stays on this device.</p><button class="btn primary" data-act="save2">' + D().ICON.save + ' Save location</button></div>';
     const cols = Object.values(R.store.data().collections);
@@ -144,6 +147,9 @@
     const tm = el.querySelector('[data-act="time"]'); if (tm) tm.addEventListener('click', () => ctx.onOpenTime && ctx.onOpenTime(e));
     const s2 = el.querySelector('[data-act="save2"]'); if (s2) s2.addEventListener('click', () => { R.store.saveItem(e); X.render(X.host, e, ctx); ctx.onChange && ctx.onChange(); });
     if (R.explorerUI && el.querySelector('[data-xact]')) R.explorerUI.bindDossier(el, e);
+    const cn = el.querySelector('[data-act="corr-new"]'); if (cn) cn.addEventListener('click', () => X.correctionDialog(e));
+    el.querySelectorAll('[data-corr-edit]').forEach((b) => b.addEventListener('click', () => X.correctionDialog(e, R.store.list('corrections').find((c) => c.id === b.dataset.corrEdit))));
+    el.querySelectorAll('[data-corr-wd]').forEach((b) => b.addEventListener('click', () => { if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Withdraw?'; return; } const c = R.store.list('corrections').find((x) => x.id === b.dataset.corrWd); R.store.upsert('corrections', R.corrections.withdraw(c)); X.body(); }));
     const ct = el.querySelector('[data-act="copytpl"]'); if (ct) ct.addEventListener('click', () => D().copy(el.querySelector('#permtpl').value));
     el.querySelectorAll('[data-split]').forEach((b) => b.addEventListener('click', () => ctx.onSplit(b.dataset.split)));
     el.querySelectorAll('[data-merge]').forEach((b) => b.addEventListener('click', () => ctx.onMerge(e, b.dataset.merge)));
@@ -158,6 +164,35 @@
     if (state.tab === 'overview' && e.precision !== 'generalised') X.loadPhotos(e);
     if (state.tab === 'history' && e.wikipedia) X.loadWiki(e);
     if (state.tab === 'history' && e._investigation) X.showInvestigation(e._investigation);
+  };
+
+  /* Your corrections: separate from official and open records, never treated as verified. */
+  X.correctionsHtml = (e) => {
+    const K = R.corrections, mine = R.store.list('corrections').filter((c) => c.entityId === e.id);
+    const links = K.reportLinks(e);
+    return '<div class="sec">Your corrections and reports</div><p class="small muted">Kept only on this device, separate from the source records, and never used to change RELIC\'s assessments. To fix the record for everyone, report it to the organisation that maintains it.</p>' +
+      (mine.length ? mine.map((c) => '<div class="rec"><div class="rt"><b>' + esc(K.TYPES[c.type] ? K.TYPES[c.type].label : c.type) + '</b><span class="pill ' + (c.status === 'withdrawn' ? 'none' : 'limited') + '">' + (c.status === 'withdrawn' ? 'Withdrawn' : 'Your submission · unverified') + '</span><span style="flex:1"></span>' + (c.status !== 'withdrawn' ? '<button class="btn sm" data-corr-edit="' + esc(c.id) + '">Edit</button><button class="btn sm ghost" data-corr-wd="' + esc(c.id) + '">Withdraw</button>' : '') + '</div><div class="small" style="margin-top:6px">' + esc(c.details) + '</div>' + (c.sourceUrl || c.sourceRef ? '<div class="small muted">Evidence: ' + (c.sourceUrl ? '<a href="' + esc(c.sourceUrl) + '" target="_blank" rel="noopener">' + esc(c.sourceUrl) + '</a> ' : '') + esc(c.sourceRef || '') + '</div>' : '') + '<details><summary class="small">History (' + (c.history || []).length + ')</summary>' + (c.history || []).map((h) => '<div class="small muted">' + esc(new Date(h.at).toLocaleString('en-GB')) + ' · ' + esc(h.action) + '</div>').join('') + '</details></div>').join('') : '') +
+      '<div class="toolbar"><button class="btn sm" data-act="corr-new">' + D().ICON.plus + ' Suggest a correction</button></div>' +
+      (links.length ? '<div class="small"><b>Report to the source:</b><ul class="list">' + links.map(([l, u]) => '<li><a class="li" href="' + esc(u) + '" target="_blank" rel="noopener"><span>' + esc(l) + '</span><span class="when">↗</span></a></li>').join('') + '</ul></div>' : '');
+  };
+  X.correctionDialog = (e, existing) => {
+    const K = R.corrections, c = existing || {};
+    const body = '<div class="field"><label for="ct">What kind of correction?</label><select id="ct">' + Object.entries(K.TYPES).map(([k, t]) => '<option value="' + k + '"' + (k === c.type ? ' selected' : '') + '>' + esc(t.label) + (t.source ? ' (evidence needed)' : '') + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label for="cd">Details</label><textarea id="cd" placeholder="What is wrong, and what is correct?">' + esc(c.details || '') + '</textarea></div>' +
+      '<div class="field"><label for="cu">Source link</label><input type="text" id="cu" value="' + esc(c.sourceUrl || '') + '" placeholder="https://"></div>' +
+      '<div class="field"><label for="cr">Or a citation</label><input type="text" id="cr" value="' + esc(c.sourceRef || '') + '" placeholder="Book, archive reference, newspaper and date"></div>' +
+      '<div class="field"><label for="co">Date you observed this (if relevant)</label><input type="date" id="co" value="' + esc(c.observedOn || '') + '"></div>' +
+      '<p class="small muted">Do not include private individuals\' details or information about getting into closed sites.</p>';
+    const dlg = D().dialog(existing ? 'Edit your correction' : 'Suggest a correction for ' + e.name, body, '<button class="btn primary" data-x="ok">Save</button><button class="btn ghost" data-x="no">Cancel</button>');
+    dlg.el.querySelector('[data-x="no"]').addEventListener('click', () => dlg.close());
+    dlg.el.querySelector('[data-x="ok"]').addEventListener('click', () => {
+      const v = (s) => dlg.el.querySelector(s).value.trim();
+      const fields = { type: v('#ct'), details: v('#cd'), sourceUrl: v('#cu'), sourceRef: v('#cr'), observedOn: v('#co') };
+      const err = K.validate(fields);
+      if (err) { D().toast(err, 'warn', 6000); return; }
+      R.store.upsert('corrections', existing ? K.revise(existing, fields) : K.create(e, fields));
+      dlg.close(); D().toast('Saved on this device as your unverified correction'); X.body();
+    });
   };
 
   X.loadPhotos = async (e) => {

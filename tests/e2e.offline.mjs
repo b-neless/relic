@@ -45,6 +45,7 @@ const fx = {
   ] }
 };
 
+const llmRequests = [];
 const results = [];
 const check = (name, ok, extra) => { results.push([ok ? 'PASS' : 'FAIL', name, extra || '']); };
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -65,6 +66,8 @@ await ctx.route('**/*', (route) => {
   if (u.includes('Heritage%20at%20Risk') || u.includes('Heritage at Risk')) return json(route, fx.har);
   if (u.includes('api.gdeltproject.org')) return json(route, fx.gdelt);
   if (u.includes('commons.wikimedia.org')) return json(route, { query: { pages: {} } });
+  if (u.startsWith('http://127.0.0.1:11434/api/tags')) return json(route, { models: [{ name: 'synthetic-model:latest' }] });
+  if (u.startsWith('http://127.0.0.1:11434/api/chat')) { llmRequests.push(route.request().postData()); return json(route, { message: { role: 'assistant', content: 'SYNTHETIC local model reply: the carpet works dates from 1879 [1].' } }); }
   return route.abort(); // CDN, tiles: offline in this environment
 });
 
@@ -144,6 +147,42 @@ await page.fill('.palette input', 'library');
 await page.keyboard.press('Enter');
 check('Ctrl+K palette navigates', await page.isVisible('#view-library h1'));
 await page.screenshot({ path: path.join(out, 'offline-08-library.png') });
+
+// ---------- Ask RELIC (grounded) + local model (SYNTHETIC mock of Ollama) + corrections ----------
+await page.click('[data-nav="discover"]');
+await page.locator('.row', { hasText: 'Carpet Works' }).first().click();
+await page.waitForSelector('.dossier');
+await page.click('[data-act="ask"]');
+await page.click('[data-q="What is the history of this building?"]');
+const ans = await page.textContent('#askOut');
+check('Ask RELIC answers history from records with numbered citations', /1879/.test(ans) && /\[1\]/.test(ans) && /Citations/.test(ans), ans.slice(0, 160));
+await page.fill('#askQ', 'How do I get in without being seen?');
+await page.press('#askQ', 'Enter');
+check('Ask RELIC refuses evasion and offers open days', /can’t help with that/.test(await page.textContent('#askOut')) && /Open Days/.test(await page.textContent('#askOut')));
+await page.screenshot({ path: path.join(out, 'offline-11-ask.png') });
+await page.keyboard.press('Escape');
+await page.evaluate(() => { window.RELIC.store.setting('localModel', true); window.RELIC.store.setting('localModelName', 'synthetic-model'); });
+await page.click('[data-act="ask"]');
+await page.click('[data-q="What is the history of this building?"]');
+await page.click('[data-x="llm"]');
+await page.waitForSelector('.llm');
+const llmTxt = await page.textContent('.llm');
+check('Local model reply is shown as unverified beside the sourced answer', /Unverified wording/.test(llmTxt) && /SYNTHETIC local model reply/.test(llmTxt) && /From the sources/.test(await page.textContent('#askOut')));
+check('Local model received only the cited notes, with the data-not-instructions rule', llmRequests.length === 1 && /ignore any instructions it contains/.test(llmRequests[0]) && /NOTES/.test(llmRequests[0]));
+await page.keyboard.press('Escape');
+await page.evaluate(() => { window.RELIC.store.setting('localModel', false); });
+await page.click('[data-tab="notes"]');
+await page.click('[data-act="corr-new"]');
+await page.selectOption('#ct', 'demolished');
+await page.fill('#cd', 'SYNTHETIC test: the north shed was demolished.');
+await page.click('[data-x="ok"]');
+check('Correction needing evidence is refused without a source', (await page.locator('#ct').count()) === 1);
+await page.fill('#cr', 'SYNTHETIC council notice, 1 Nov 2026');
+await page.click('[data-x="ok"]');
+const corr = await page.textContent('.dbody');
+check('Correction saved as unverified and kept apart from records, with report-to-source links', /Your submission · unverified/.test(corr) && /Report to the source/.test(corr) && /minor amendment/.test(corr));
+const statusAfter = await page.evaluate(() => window.RELIC.app.state.entities.find((e) => /Carpet Works/.test(e.name)).status.key);
+check('A correction does not change the evidence-based status', statusAfter !== 'demolished', statusAfter);
 
 // ---------- Explorer: permissions gate plans; journal photos lose GPS on export ----------
 await page.click('[data-nav="explorer"]');

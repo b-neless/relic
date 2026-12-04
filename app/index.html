@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://tile.openstreetmap.org https://api.maptiler.com; font-src 'self' data:; worker-src blob:; child-src blob:; connect-src https://api.postcodes.io https://nominatim.openstreetmap.org https://overpass-api.de https://query.wikidata.org https://www.wikidata.org https://commons.wikimedia.org https://en.wikipedia.org https://services-eu1.arcgis.com https://services2.arcgis.com https://inspire.hes.scot https://datamap.gov.wales https://www.planning.data.gov.uk https://api.gdeltproject.org https://tiles.openfreemap.org https://api.maptiler.com https://tile.openstreetmap.org https://api.open-meteo.com https://router.project-osrm.org">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://tile.openstreetmap.org https://api.maptiler.com; font-src 'self' data:; worker-src blob:; child-src blob:; connect-src https://api.postcodes.io https://nominatim.openstreetmap.org https://overpass-api.de https://query.wikidata.org https://www.wikidata.org https://commons.wikimedia.org https://en.wikipedia.org https://services-eu1.arcgis.com https://services2.arcgis.com https://inspire.hes.scot https://datamap.gov.wales https://www.planning.data.gov.uk https://api.gdeltproject.org https://tiles.openfreemap.org https://api.maptiler.com https://tile.openstreetmap.org https://api.open-meteo.com https://router.project-osrm.org http://127.0.0.1:11434">
 <title>RELIC</title>
 <link rel="icon" href="assets/icons/relic-32.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -81,6 +81,8 @@
 <script src="src/core/report.js"></script>
 <script src="src/core/explorer.js"></script>
 <script src="src/core/watch.js"></script>
+<script src="src/core/assistant.js"></script>
+<script src="src/core/corrections.js"></script>
 <script src="src/storage/media.js"></script>
 <script src="src/connectors/http.js"></script>
 <script src="src/connectors/geocode.js"></script>
@@ -95,6 +97,7 @@
 <script src="src/ui/explorer.js"></script>
 <script src="src/ui/watch.js"></script>
 <script src="src/ui/sound.js"></script>
+<script src="src/ui/assistant.js"></script>
 <script src="src/ui/app.js"></script>
 <script src="src/desktop.js"></script>
 <script>(async () => { if (RELIC.desktop && RELIC.desktop.active) { try { await RELIC.desktop.init(); } catch (e) { console.error(e); } } RELIC.app.boot(); })();</script>

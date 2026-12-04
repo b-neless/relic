@@ -40,11 +40,13 @@ pub struct HttpRes {
 #[tauri::command]
 pub async fn http_request(req: HttpReq) -> Result<HttpRes, String> {
     let url = reqwest::Url::parse(&req.url).map_err(|e| format!("bad url: {e}"))?;
-    if url.scheme() != "https" {
+    let host = url.host_str().unwrap_or("").to_string();
+    // The only plain-HTTP destination: an optional local model (Ollama) on this computer.
+    let local_model = url.scheme() == "http" && host == "127.0.0.1" && url.port() == Some(11434);
+    if url.scheme() != "https" && !local_model {
         return Err("blocked: only HTTPS is allowed".into());
     }
-    let host = url.host_str().unwrap_or("").to_string();
-    if !ALLOWED.contains(&host.as_str()) {
+    if !local_model && !ALLOWED.contains(&host.as_str()) {
         return Err(format!("blocked: {host} is not on RELIC's source allow-list"));
     }
     let client = reqwest::Client::builder()
