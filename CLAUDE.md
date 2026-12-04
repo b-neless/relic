@@ -14,6 +14,7 @@ Read `MASTER_SPECIFICATION.md` (the owner's full brief) and `docs/IMPLEMENTATION
 
 - Keep meaning-making logic in `app/src/core/` (pure, no DOM, no network) and cover it with `tests/unit.test.mjs`.
 - Every connector in `app/src/connectors/sources.js` must declare licence, attribution, limits, caching and coverage, and must fail in isolation.
-- After any change: `node tests/unit.test.mjs && node scripts/build.mjs && node tests/e2e.offline.mjs`.
+- After any change: `node tests/unit.test.mjs && node scripts/build.mjs && node tests/e2e.offline.mjs` (and `node tests/a11y.mjs` for interface changes). CI repeats these on Linux and builds and tests the installed Windows app; read results from the `ci-results-web` and `ci-results` branches.
+- Tests must keep RELIC's CSP on: poll with `page.evaluate`, never `page.waitForFunction` (needs `unsafe-eval`).
 - Update `docs/IMPLEMENTATION_STATUS.md` honestly. A feature is not "Functional" because its interface exists. Record the verification evidence.
 - Live verification needs a browser with internet. Record dates, builds and results in `docs/TESTING.md` and `tests/results/`.

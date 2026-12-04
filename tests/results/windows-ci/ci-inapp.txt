@@ -1,0 +1,7 @@
+2026-12-04T14:23:47.0558377+00:00  installer: RELIC_0.2.0_x64-setup.exe (3.18 MB)
+2026-12-04T14:23:47.6084203+00:00  installer exit code: 0
+2026-12-04T14:23:47.6781771+00:00  installed at: C:\Users\runneradmin\AppData\Local\RELIC\relic.exe
+2026-12-04T14:23:47.6789588+00:00  in-app test: starting (scripts/ci-windows-e2e.mjs)
+2026-12-04T14:24:55.4439490+00:00  in-app test exit code: 0 (details in ci-e2e.txt)
+2026-12-04T14:25:03.7219849+00:00  uninstaller exit code: 0; executable still present: False
+2026-12-04T14:25:03.7236626+00:00  RESULT: PASS

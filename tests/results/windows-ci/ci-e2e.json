@@ -1,0 +1,93 @@
+{
+  "results": [
+    [
+      "PASS",
+      "Desktop bridge active with custom title bar",
+      "{\"version\":\"0.2.0\",\"database\":\"C:\\\\Users\\\\runneradmin\\\\AppData\\\\Roaming\\\\uk.relic.heritage\\\\relic.sqlite\",\"sqlite\":\"3.46.0\"}"
+    ],
+    [
+      "PASS",
+      "MapLibre loaded from the bundled copy (no CDN script)",
+      ""
+    ],
+    [
+      "PASS",
+      "Live search through the native HTTP client returned results",
+      "91 locations; 4 sources answered"
+    ],
+    [
+      "PASS",
+      "Saved a live result to the library",
+      "St Mary and All Saints' Church, Kidderminster"
+    ],
+    [
+      "PASS",
+      "Export saved to Downloads\\RELIC",
+      "C:\\Users\\runneradmin\\Downloads\\RELIC\\RELIC ci export test.txt"
+    ],
+    [
+      "PASS",
+      "After restart with webview storage wiped: library restored from SQLite",
+      "St Mary and All Saints' Church, Kidderminster"
+    ],
+    [
+      "PASS",
+      "After restart: cached research restored from SQLite",
+      ""
+    ],
+    [
+      "PASS",
+      "API key stored in and read back from Windows Credential Manager",
+      ""
+    ],
+    [
+      "PASS",
+      "Test key removed from Credential Manager",
+      ""
+    ],
+    [
+      "PASS",
+      "No uncaught errors on the settings page",
+      ""
+    ]
+  ],
+  "facts": {
+    "url": "http://tauri.localhost/",
+    "env": {
+      "desktop": true,
+      "cls": true,
+      "titlebar": true,
+      "maplibre": true,
+      "mapmsg": false,
+      "cdn": false,
+      "info": {
+        "version": "0.2.0",
+        "database": "C:\\Users\\runneradmin\\AppData\\Roaming\\uk.relic.heritage\\relic.sqlite",
+        "sqlite": "3.46.0"
+      },
+      "version": "0.2.0"
+    },
+    "liveSearch": {
+      "n": 91,
+      "sources": {
+        "osm": "ok:7",
+        "wikidata": "ok:84",
+        "nhle": "ok:50",
+        "har": "ok:1",
+        "hes": "not-applicable",
+        "cadw": "not-applicable",
+        "hed": "not-applicable",
+        "planning": "not-searched",
+        "gdelt": "failed (Rate limited by provider (HTTP 429))"
+      },
+      "area": "1.0 mi radius around Kidderminster"
+    },
+    "afterRestart": {
+      "saved": [
+        "St Mary and All Saints' Church, Kidderminster"
+      ],
+      "cached": true,
+      "keyMatches": true
+    }
+  }
+}

@@ -129,6 +129,40 @@ Runs on 24 views: seven workspaces in each of the dark, light and high-contrast 
   - the NI "repurposed" rule (now requires genuinely different uses)
 - **Not yet measured:** a formal classification-accuracy rate against a hand-verified sample (planned, see ROADMAP).
 
-## 5. Windows desktop testing
+## 5. Windows desktop testing (installed app, CI)
 
-Not performed. There is no installer or native build yet (see DEVELOPMENT_HANDOFF.md). The live tests above ran on Windows in a Chromium-based browser pane, not in an installed application.
+**Environment:** GitHub Actions `windows-latest` (Windows Server 2025, build 26100) with Edge WebView2 157. Workflow `.github/workflows/windows-desktop.yml`. Evidence for the latest run: the `ci-results` branch. Runs 14 (commit 9758ade) and 15 (commit fdb661a) both passed every check. A copy of run 15's evidence is in `tests/results/windows-ci/` and `docs/screenshots/windows-*.png`.
+
+**Release installer** (`RELIC_0.2.0_x64-setup.exe`, 3.2 MB, NSIS, per-user):
+- Silent install, exit code 0. Installed to `%LOCALAPPDATA%\RELIC\relic.exe`.
+- First launch: process alive after 25 s, window title "RELIC", 31 MB working set. SQLite store created in `%APPDATA%\uk.relic.heritage`.
+- Second launch: alive after 15 s.
+- Silent uninstall, exit code 0. The executable was removed.
+
+**In-app test** (`scripts/ci-windows-e2e.mjs`, 10/10). This runs on a separate CI test build, identical except that it opens a WebView2 debugging port so playwright-core can drive it. The port can't be added at run time: Tauri overrides the environment variable, as the captured process command line showed.
+1. The desktop bridge is active, with the custom title bar. The app reports SQLite 3.46.0 and the database path.
+2. MapLibre loads from the bundled copy; there is no CDN script.
+3. **A live search through the native Rust HTTP client** (Kidderminster, 1 mi) returned 91 locations:
+   - OSM 7, Wikidata 84, NHLE 50, Heritage at Risk 1.
+   - GDELT answered **HTTP 429** (rate limited; GitHub runners share IP addresses). It was reported as failed, not bypassed.
+   - An earlier 5-mile run had Overpass time out at 75 s.
+4. A live result was saved to the library.
+5. A file was exported to `Downloads\RELIC`.
+6. The webview's own storage was wiped, then the app relaunched. **The library and cached research were restored from SQLite.**
+7. A SYNTHETIC key was stored in Windows Credential Manager, read back after the restart, then removed.
+8. There were no uncaught errors.
+
+**Found and fixed by these runs:**
+- Windows path handling in the build scripts.
+- The window was larger than a 1024×768 screen; it is now clamped and centred.
+- The activity panel squeezed the map and list on short windows; it now collapses after research.
+- The tests' use of `waitForFunction` required `unsafe-eval`; the tests now poll instead, so the real CSP stays on.
+- A PowerShell parameter clashed with a variable of the same name in another letter case.
+
+**Not tested on Windows yet:**
+- the owner's own PC
+- upgrade from an earlier installed version
+- the title-bar buttons by click
+- SmartScreen behaviour for a downloaded installer
+- a screen reader
+- high-DPI scaling

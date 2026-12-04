@@ -1,7 +1,7 @@
 # Implementation status
 
 Status scale: Missing · Planned · In development · Functional · Tested · Blocked · Production-ready.
-**Tested** means verified by the automated tests and/or the live runs recorded in TESTING.md. No feature is Production-ready. This file also serves as FEATURE_MATRIX.
+**Tested** means verified by the automated tests, the CI runs, and/or the live runs recorded in TESTING.md. No feature is Production-ready. Updated at the end of batch 2 (4 Dec 2026). This file also serves as FEATURE_MATRIX.
 
 | § | Feature | Status | Evidence / files |
 |---|---|---|---|
@@ -63,20 +63,21 @@ Status scale: Missing · Planned · In development · Functional · Tested · Bl
 | 51 | Original identity and logo (3 concepts, chosen mark, PNG and ICO assets) | Functional | `app/assets/`, `docs/logo-concepts.png` |
 | 52 | Map-first workspace, resizable panel, layouts, density, research tabs | Tested (tabs) | Saved custom layouts missing |
 | 53 | Restrained animation, reduced motion, optional synthesised sounds with volume | Functional | Sounds not audibly verified (headless) |
-| 54 | Native Windows app (Tauri) | **Missing** | See DEVELOPMENT_HANDOFF.md |
-| 55 | Local-first; offline indicator; cached vs live labelled | Functional | |
+| 54 | Native Windows app (Tauri v2: native HTTP, SQLite, Credential Manager, bundled MapLibre, tray, window state) | Tested (CI, real Windows) | Installed-app tests on Windows Server 2025 runners: 10/10 in-app checks, including a live search through the native client (`tests/results/windows-ci/`). Not yet run on the owner's PC |
+| 55 | Local-first; offline indicator; cached vs live labelled; local-only mode | Functional | |
 | 56 | Database | Functional (partial) | Windows app: SQLite key-value mirror with backup, restore verified in CI. No R*Tree/FTS5 or normalised tables |
 | 57 | Job tracking (counts, errors, timings, retry, cancel) | Tested | |
 | 58 | Freshness tracking | Functional | Re-checks scheduled through Area Watch |
 | 59 | Source register and licensing | Tested | DATA_SOURCE_REGISTER.md, in-app |
-| 60 | Security (CSP, escaping, no remote code, no bypassing) | Functional | SECURITY.md |
-| 61 | Performance (virtualised list, clustering, budgets, diagnostics) | Functional | Overpass is slow (KNOWN_ISSUES) |
-| 62–63 | Installer, custom window controls | Missing | |
+| 60 | Security (CSP, native allow-list, Credential Manager, escaping, prompt-injection resistance, no bypassing) | Functional | SECURITY.md. Installer unsigned |
+| 61 | Performance (virtualised list, clustering, budgets, parallel cap, per-stage timings, diagnostics) | Functional | Overpass is slow (KNOWN_ISSUES) |
+| 62 | Installer (NSIS, per-user, no admin; silent install and uninstall) | Tested (CI) | Install, two launches, uninstall and file removal verified each run. Unsigned; no upgrade test across versions yet |
+| 63 | Custom window controls (title bar, drag region, minimise, maximise, close, F11), tray | Functional | Title bar present in installed-app screenshots; the buttons were not clicked by the tests |
 | 64 | Settings (searchable; general, appearance, maps, research, storage, notifications, privacy, assistant, advanced) | Functional | Missing: interface language (English only), configurable shortcuts, worker limits beyond the parallel-query cap |
 | 65 | Accessibility (keyboard, labels, high contrast, text size, shape+colour, reduced motion, dialogs, focus) | Tested (automated) | axe-core 0 violations and built-in checks 0 issues on 24 views in CI. **Not tested with a screen reader** |
 | 66 | Coverage dashboard with distinct outcomes | Tested | |
 | 67 | Data-quality fixtures (all 14) | Tested | Part of 65/65 unit |
-| 71 | Mandatory demonstration steps 1–16 | Tested (in browser) | "Launch" is opening the HTML, not an installed app |
+| 71 | Mandatory demonstration steps 1–16 | Tested | In the browser live (batch 1) and in the installed Windows app in CI (launch, live search, dossier, save, restart, restore) |
 | 72 | Multi-region research testing | Tested | 7 regions, TESTING.md |
-| 73 | Real Windows installed-app testing | **Blocked** | No native build yet |
+| 73 | Real Windows installed-app testing | Tested (CI) | GitHub windows-latest (Windows Server 2025, WebView2 157). The owner's own PC has not run the installer yet |
 | 74 | Documentation set | Functional | FEATURE_MATRIX is this file. SOURCE_COVERAGE.md lists per-nation coverage |

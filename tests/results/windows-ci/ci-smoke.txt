@@ -1,0 +1,10 @@
+2026-12-04T14:20:07.2484016+00:00  installer: RELIC_0.2.0_x64-setup.exe (3.18 MB)
+2026-12-04T14:20:12.3466334+00:00  installer exit code: 0
+2026-12-04T14:20:26.7592226+00:00  installed at: C:\Users\runneradmin\AppData\Local\RELIC\relic.exe
+2026-12-04T14:20:51.7878055+00:00  first launch: process alive after 25 s, window title: 'RELIC', working set: 27 MB
+2026-12-04T14:21:19.0541490+00:00  screenshot ci-installed-first-launch.png (1024x768)
+2026-12-04T14:21:19.0585676+00:00  SQLite store created: C:\Users\runneradmin\AppData\Roaming\uk.relic.heritage\relic.sqlite (4096 bytes)
+2026-12-04T14:21:37.0766439+00:00  second launch: process alive after 15 s
+2026-12-04T14:21:37.1222725+00:00  screenshot ci-installed-second-launch.png (1024x768)
+2026-12-04T14:21:45.8774696+00:00  uninstaller exit code: 0; executable still present: False
+2026-12-04T14:21:45.8791430+00:00  RESULT: PASS

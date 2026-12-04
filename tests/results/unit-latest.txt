@@ -64,4 +64,4 @@ PASS | Area-era answer lists only dated places and labels its limits
 PASS | Corrections need evidence for factual changes and keep a revision history
 PASS | Collection file omits private notes unless chosen, and import re-applies safety rules
 
-65/65 passed · 2026-12-04T13:47:28.056Z · node v22.23.5
+65/65 passed · 2026-12-04T14:27:48.854Z · node v22.23.5

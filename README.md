@@ -4,6 +4,8 @@
 
 ![RELIC research results for Kidderminster (live data)](docs/screenshots/live-01-kidderminster-results.jpg)
 
+![The installed Windows app during an automated test on a GitHub Windows runner (live data)](docs/screenshots/windows-ci-app-03-dossier.png)
+
 ## Run it
 
 **Windows app.** Download the latest `RELIC_0.2.0_x64-setup.exe` from this repository's Releases (or the `RELIC-windows-installer` artifact of the latest *Windows desktop build* workflow run) and run it. It installs for your user only; no administrator rights are needed. The installer is not code-signed yet, so Windows SmartScreen will warn first ("More info" → "Run anyway").
