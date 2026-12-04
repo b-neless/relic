@@ -1,0 +1,52 @@
+PASS | Home renders without a search | 
+PASS | Map unavailable offline falls back to list with explanation | 
+PASS | Ambiguous place name shows a choice (2 candidates) | 
+PASS | Pipeline completed every stage | done,done,done,skipped,done,done,done,done,done,done,done,done,done,done,done,done,done
+PASS | Private house withheld | {"Private residential property":1}
+PASS | Adit generalised | {"Hazardous underground feature":1}
+PASS | OSM + Wikidata + NHLE + HAR records merged into one Carpet Works entity | Former Regal Cinema, Synthetown | Synthetown Museum of Industry (synthetic) | Synthetic Old Level | Synthetown Branch Line (synthetic) | Synthetown Carpet Works | Synthetown Gasholder
+PASS | Scotland/Wales/NI registers marked not applicable for an English area | {"osm":"ok","wikidata":"ok","nhle":"ok","har":"ok","hes":"not-applicable","cadw":"not-applicable","hed":"not-applicable","planning":"not-searched","gdelt":"ok"}
+PASS | Planning data not searched in quick mode | 
+PASS | Results list rendered | 6 rows
+PASS | Dossier shows separate status and access assessments | 
+PASS | Carpet works status reflects newer restoration approval? (planning approval must NOT set status) | Reported derelict Strong evidence
+PASS | Timeline lists dated events | 
+PASS | Evidence lists linking reasons | 
+PASS | Location saved and added to a new collection | {"saved":1,"cols":[1]}
+PASS | Area report downloaded with coverage table and disclaimer | 7168 chars
+PASS | Report never contains the generalised adit link | 
+PASS | News view hides the transient "closed for the evening" story by default | 
+PASS | News view shows classified closure | 
+PASS | Sources view shows coverage table | 
+PASS | Ctrl+K palette navigates | 
+PASS | Ask RELIC answers history from records with numbered citations | Answering about Synthetown Carpet Works from the records RELIC retrieved.From the sources1879: Inception (Wikidata P571) [1]1 Jan 1960: Listed at Grade II (NHLE
+PASS | Ask RELIC refuses evasion and offers open days | 
+PASS | Local model reply is shown as unverified beside the sourced answer | 
+PASS | Local model received only the cited notes, with the data-not-instructions rule | 
+PASS | Correction needing evidence is refused without a source | 
+PASS | Correction saved as unverified and kept apart from records, with report-to-source links | 
+PASS | A correction does not change the evidence-based status | reported-derelict
+PASS | A research tab exists for the completed search | 
+PASS | New tab starts empty | 
+PASS | Switching tabs restores the first research | {"t1":{"lon":-2.25,"n":6},"t2":-3.4}
+PASS | Collection file written without private notes by default | 11077 bytes
+PASS | Imported collection added without duplicating saved places | {"cols":2,"saved":1}
+PASS | Explorer workspace opens | 
+PASS | Plan offers the museum (evidenced public access) | Add a destination… | Synthetown Museum of Industry (synthetic) · Synthetown
+PASS | Plan refuses the disused cinema without permission | 
+PASS | Permission recorded as granted | 
+PASS | With written permission the cinema can be planned | Add a destination… | Former Regal Cinema, Synthetown · Synthetown | Synthetown Museum of Industry (synthetic) · Synthetown
+PASS | Plan shows access basis and straight-line leg | NameDateDestinationsSynthetown Museum of Industry (synthetic)Public attraction↑↓RemoveCheck opening times with the operator. · Opening hours in OpenStreetMap: Tu-Su 10:00-16:00 (confirm with the opera
+PASS | Journal reads camera EXIF and flags GPS | synthetic-photo.jpg · 0.0 MBSYNTH CAM · ISO 400Taken 2026:11:02 10:15:00Contains GPS location · removed on exportRemove
+PASS | Journal export embeds a re-encoded photo without EXIF/GPS | 1089 bytes
+PASS | Event recorded and labelled as user-entered | 
+PASS | Calendar shows the plan this month | 
+PASS | Journal entry dated from the photo EXIF (2 Nov 2026, SYNTHETIC) appears on that day | 
+PASS | Original photo kept privately in IndexedDB | 1205 vs 1205
+PASS | After reload: saved location persists | 
+PASS | After reload: cached results restored and labelled | {"saved":1,"cached":true,"n":6,"view":"explorer"}
+PASS | After reload: last workspace restored | explorer
+PASS | After reload: explorer records persist | {"j":1,"p":1,"pl":1,"ev":1}
+PASS | No uncaught script errors | 
+
+50/50 passed · 2026-12-04T14:28:25.666Z · SYNTHETIC FIXTURES, offline

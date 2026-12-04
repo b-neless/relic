@@ -1,0 +1,17 @@
+{
+ "summary": {
+  "at": "2026-12-04T14:28:35.549Z",
+  "views": 24,
+  "textElementsChecked": 2447,
+  "builtInIssues": 0,
+  "builtInByKind": {},
+  "axe": {
+   "violations": 0,
+   "ids": []
+  },
+  "dialogTakesFocus": true,
+  "keyboardReachesSearchAndNav": true
+ },
+ "builtIn": [],
+ "axe": []
+}
