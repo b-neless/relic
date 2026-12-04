@@ -42,13 +42,22 @@ try {
   Shot 'ci-installed-second-launch.png'
   Stop-Process -Id $app2.Id
   Start-Sleep -Seconds 3
+  if ($env:RELIC_E2E_TOOLS) {
+    Log 'in-app test: starting (scripts/ci-windows-e2e.mjs)'
+    & node scripts/ci-windows-e2e.mjs $exe.FullName $env:RELIC_E2E_TOOLS 2>&1 | ForEach-Object { Write-Host $_ }
+    $e2eCode = $LASTEXITCODE
+    Log "in-app test exit code: $e2eCode (details in ci-e2e.txt)"
+    Get-Process relic -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Seconds 2
+    if ($e2eCode -ne 0) { $script:e2eFailed = $true }
+  }
   $un = Get-ChildItem (Split-Path $exe.FullName) -Filter 'uninstall*.exe' | Select-Object -First 1
   if ($un) {
     $u = Start-Process -FilePath $un.FullName -ArgumentList '/S' -PassThru -Wait
     Start-Sleep -Seconds 5
     Log "uninstaller exit code: $($u.ExitCode); executable still present: $(Test-Path $exe.FullName)"
   } else { Log 'uninstaller not found' }
-  $result = 'PASS'
+  $result = if ($script:e2eFailed) { 'FAIL (in-app test)' } else { 'PASS' }
 } catch {
   Log "ERROR: $($_.Exception.Message)"
   try { Shot 'ci-failure.png' } catch {}

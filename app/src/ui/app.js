@@ -35,12 +35,14 @@
     A.restore();
     window.addEventListener('online', A.netState); window.addEventListener('offline', A.netState); A.netState();
     window.addEventListener('beforeunload', A.persistSession);
-    R.store.on(() => { if (S.view === 'library') R.views.library(); if (S.view === 'home') R.views.home(); });
+    R.store.on(() => { if (S.view === 'library') R.views.library(); if (S.view === 'home') R.views.home(); if (R.watchUI) R.watchUI.paint(); });
+    if (R.watchUI) { R.watchUI.paint(); R.watchUI.start(); }
   };
 
   A.applyAppearance = () => {
     const st = R.store.data().settings, root = document.documentElement;
     root.dataset.theme = st.theme || 'dark';
+    R.util.dateStyle = st.dateFormat || 'long';
     root.dataset.density = st.density || 'comfortable';
     root.dataset.fontsize = st.fontSize || 'normal';
     root.dataset.motion = st.reducedMotion ? 'reduced' : 'normal';
@@ -49,10 +51,10 @@
   };
 
   A.netState = () => {
-    const on = navigator.onLine !== false;
-    const el = $('#net'); el.classList.toggle('off', !on);
-    el.querySelector('span').textContent = on ? 'Online' : 'Offline: saved research only';
-    el.title = on ? 'Connected. Live sources available.' : 'Offline. Saved research and cached results remain available.';
+    const on = navigator.onLine !== false, local = !!R.store.setting('localOnly');
+    const el = $('#net'); el.classList.toggle('off', !on || local);
+    el.querySelector('span').textContent = local ? 'Local-only mode' : on ? 'Online' : 'Offline: saved research only';
+    el.title = local ? 'Local-only mode is on (Settings): RELIC is not contacting online sources.' : on ? 'Connected. Live sources available.' : 'Offline. Saved research and cached results remain available.';
   };
 
   /* ---------- top bar ---------- */
@@ -170,6 +172,7 @@
   };
 
   A.runArea = (area) => {
+    if (R.watchUI && R.watchUI.running) R.watchUI.cancel(); // your search takes priority over a background check
     A.go('discover');
     A.closeEntity(true);
     S.cached = null; $('#cachedBanner').hidden = true;
@@ -335,9 +338,10 @@
     S.selectedId = null;
     $('#panelHead').innerHTML = '<h2>' + (S.job ? esc(S.job.area.label) : 'Research results') + '</h2>' +
       '<div class="seg" role="group" aria-label="Layout"><button data-lay="split" aria-pressed="' + (S.layout === 'split') + '" title="Map and list">' + D().ICON.discover + '</button><button data-lay="list" aria-pressed="' + (S.layout === 'list') + '" title="List only">' + D().ICON.list + '</button><button data-lay="map" aria-pressed="' + (S.layout === 'map') + '" title="Map only">' + D().ICON.expand + '</button></div>' +
-      (S.job ? '<button class="icon-btn" id="areaReport" title="Export area report" aria-label="Export area report">' + D().ICON.export + '</button>' : '');
+      (S.job ? '<button class="icon-btn" id="followArea" title="' + (R.watchUI.findFor(S.job.area) ? 'You follow this area (Explorer → Area Watch)' : 'Follow this area: re-check it while RELIC is open') + '" aria-label="Follow this area" aria-pressed="' + !!R.watchUI.findFor(S.job.area) + '">' + D().ICON.bell + '</button><button class="icon-btn" id="areaReport" title="Export area report" aria-label="Export area report">' + D().ICON.export + '</button>' : '');
     $('#panelHead').querySelectorAll('[data-lay]').forEach((b) => b.addEventListener('click', () => { S.layout = b.dataset.lay; A.applyLayout(); A.renderList(); }));
     if ($('#areaReport')) $('#areaReport').addEventListener('click', A.areaReport);
+    if ($('#followArea')) $('#followArea').addEventListener('click', () => { const w = R.watchUI.findFor(S.job.area); if (w) { R.explorerUI.tab = 'watch'; A.go('explorer'); } else if (S.job.cancelled) D().toast('This research was cancelled; run it fully before following the area.', 'warn'); else { R.watchUI.follow(S.job); if (!S.selectedId) A.renderList(); } });
     if (!S.job) {
       body.innerHTML = '<div class="empty"><h3>Start with a place</h3><p>Search a UK town, city, village, postcode district or county above, or ask in plain words: <em>“former mills near Bradford”</em>, <em>“historic cinemas in Kent”</em>.</p><p class="small muted">RELIC queries official heritage registers, OpenStreetMap, Wikidata, planning data and news live, then shows how strong the evidence is for every place.</p></div>';
       return;

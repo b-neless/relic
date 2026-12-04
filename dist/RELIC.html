@@ -370,6 +370,26 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .kdot { margin-right: 8px; }
 .k-journal { background: var(--bronze); } .k-plan { background: var(--slate); } .k-event { background: var(--sage); } .k-perm { background: var(--amber); }
 @media (max-width: 900px) { .row2, .grid2 { grid-template-columns: 1fr; } .check { columns: 1; } }
+/* ---------- Area Watch, Updates, Settings tables ---------- */
+.nav { position: relative; }
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bronze); color: #1B211C; font-size: 11px; font-weight: 700; }
+.nav .badge { position: absolute; top: 6px; left: 30px; }
+.badge.inline { vertical-align: 2px; margin-left: 4px; }
+.list button.unread span:first-child { font-weight: 600; }
+.list button.unread span:first-child::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bronze); margin-right: 7px; vertical-align: 1px; }
+.ctl.sm { height: 30px; font-size: 12.5px; }
+#followArea[aria-pressed="true"] { color: var(--bronze); }
+table.budgets { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.budgets th, table.budgets td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
+table.budgets th { color: var(--ink3); font-weight: 600; border-top: 0; }
+table.budgets input { width: 110px; height: 30px; padding: 0 8px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 6px; }
+details summary { cursor: pointer; color: var(--ink2); }
+/* High contrast theme */
+:root[data-theme="contrast"] { --bg: #000; --bg2: #0a0a0a; --panel: #0d0d0d; --panel2: #141414; --line: #8a8a8a; --line2: #bdbdbd; --ink: #fff; --ink2: #f2f2f2; --ink3: #d6d6d6; --accent: #9be59d; --focus: #ffd34d; --bronze: #ffd34d; --sage: #9be59d; --amber: #ffbf3f; --clay: #ff9c8a; }
+:root[data-theme="contrast"] a { color: #9fd0ff; }
+:root[data-theme="contrast"] .btn, :root[data-theme="contrast"] .chip, :root[data-theme="contrast"] .ctl { border-color: #d6d6d6; }
+:root[data-theme="contrast"] :focus-visible { outline: 3px solid #ffd34d !important; outline-offset: 2px; }
+:root[data-theme="contrast"] .pill { color: #fff !important; border-color: #fff !important; }
 @media (max-width: 1100px) { .act-body { grid-template-columns: 1fr; } .grid3 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 860px) {
   .split, .split.list-only, .split.map-full { grid-template-columns: 1fr; grid-template-rows: 45vh 0 1fr; }
@@ -520,8 +540,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   };
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  U.dateStyle = 'long';
   U.fmtDate = (d) => {
     if (!d) return 'Date unknown';
+    if (U.dateStyle === 'iso') return String(d);
     const p = String(d).split('-');
     if (p.length === 1) return p[0];
     if (p.length === 2) return MONTHS[parseInt(p[1], 10) - 1] + ' ' + p[0];
@@ -1930,6 +1952,90 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 })(globalThis.RELIC = globalThis.RELIC || {});
 
 </script>
+<script>/* src/core/watch.js */
+/* RELIC Area Watch logic (pure): fingerprints of a research result and the honest
+   differences between two runs. A place that is no longer returned is reported only
+   when every source that described it answered this time, and never as "demolished". */
+(function (R) {
+  'use strict';
+  const W = {};
+
+  W.FREQUENCIES = { 1: 'Daily', 7: 'Weekly', 30: 'Monthly' };
+
+  W.fingerprint = (entities, articles) => {
+    const fp = {};
+    (entities || []).forEach((e) => {
+      fp[e.id] = {
+        name: e.name, status: e.status ? e.status.key : null, statusLabel: e.status ? e.status.label : '', access: e.access ? e.access.key : null, accessLabel: e.access ? e.access.label : '',
+        sources: Array.from(new Set((e.records || []).map((r) => r.source))).sort(), records: (e.records || []).map((r) => r.id).sort(),
+        articles: (e.articles || []).map((a) => a.url).slice(0, 30)
+      };
+    });
+    return { at: new Date().toISOString(), entities: fp, areaArticles: (articles || []).map((a) => a.url).slice(0, 200) };
+  };
+
+  /* okSources: ids of sources that answered (ok or zero results) in the new run. */
+  W.diff = (before, after, okSources) => {
+    const ok = new Set(okSources || []);
+    const changes = [];
+    const B = (before && before.entities) || {}, A = (after && after.entities) || {};
+    for (const [id, n] of Object.entries(A)) {
+      const o = B[id];
+      if (!o) { changes.push({ type: 'new', id, name: n.name, text: 'Newly found: ' + n.name + (n.statusLabel ? ' (' + n.statusLabel + ')' : '') }); continue; }
+      if (o.status !== n.status) changes.push({ type: 'status', id, name: n.name, from: o.statusLabel, to: n.statusLabel, text: n.name + ': documented status changed from ' + (o.statusLabel || 'unknown') + ' to ' + (n.statusLabel || 'unknown') });
+      if (o.access !== n.access) changes.push({ type: 'access', id, name: n.name, from: o.accessLabel, to: n.accessLabel, text: n.name + ': access evidence changed from ' + (o.accessLabel || 'unknown') + ' to ' + (n.accessLabel || 'unknown') });
+      const newRecs = n.records.filter((r) => !o.records.includes(r));
+      if (newRecs.length) changes.push({ type: 'records', id, name: n.name, count: newRecs.length, text: n.name + ': ' + newRecs.length + ' new source record' + (newRecs.length > 1 ? 's' : '') });
+      const newArts = n.articles.filter((u) => !o.articles.includes(u));
+      if (newArts.length) changes.push({ type: 'news', id, name: n.name, count: newArts.length, urls: newArts, text: n.name + ': ' + newArts.length + ' new news report' + (newArts.length > 1 ? 's' : '') + ' linked by headline' });
+    }
+    for (const [id, o] of Object.entries(B)) {
+      if (A[id]) continue;
+      const checked = o.sources.length && o.sources.every((s) => ok.has(s));
+      if (checked) changes.push({ type: 'missing', id, name: o.name, text: o.name + ' was not returned this time. Every source that described it answered, so its record may have been edited, merged or removed. This is not evidence of demolition or closure.' });
+    }
+    const beforeArts = new Set((before && before.areaArticles) || []);
+    const areaNew = ((after && after.areaArticles) || []).filter((u) => !beforeArts.has(u));
+    if (areaNew.length) changes.push({ type: 'area-news', count: areaNew.length, text: areaNew.length + ' new news report' + (areaNew.length > 1 ? 's' : '') + ' for this area' });
+    return changes;
+  };
+
+  /* Next baseline: the new run, plus places whose sources did not all answer this time
+     (so they are not reported as "new" when those sources answer again). */
+  W.nextBaseline = (before, after, okSources) => {
+    const ok = new Set(okSources || []);
+    const next = JSON.parse(JSON.stringify(after));
+    for (const [id, o] of Object.entries((before && before.entities) || {})) {
+      if (!next.entities[id] && !(o.sources.length && o.sources.every((s) => ok.has(s)))) next.entities[id] = o;
+    }
+    return next;
+  };
+
+  W.due = (watch, now) => {
+    if (!watch || watch.paused) return false;
+    if (!watch.lastChecked) return true;
+    const days = watch.frequencyDays || 7;
+    return (new Date(now || Date.now()) - new Date(watch.lastChecked)) / 864e5 >= days;
+  };
+
+  W.summary = (changes) => {
+    if (!changes.length) return 'No changes';
+    const n = (t) => changes.filter((c) => c.type === t).length;
+    const parts = [];
+    if (n('new')) parts.push(n('new') + ' new');
+    if (n('status')) parts.push(n('status') + ' status change' + (n('status') > 1 ? 's' : ''));
+    if (n('access')) parts.push(n('access') + ' access change' + (n('access') > 1 ? 's' : ''));
+    if (n('records')) parts.push(n('records') + ' with new records');
+    const news = n('news') + n('area-news');
+    if (news) parts.push(news + ' news update' + (news > 1 ? 's' : ''));
+    if (n('missing')) parts.push(n('missing') + ' no longer returned');
+    return parts.join(' · ');
+  };
+
+  R.watch = W;
+})(globalThis.RELIC = globalThis.RELIC || {});
+
+</script>
 <script>/* src/storage/media.js */
 /* RELIC private media store (journal photos and videos) in IndexedDB.
    Stays on this device. Falls back to memory (lost on close) if IndexedDB is unavailable. */
@@ -3015,6 +3121,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     split: P('<path d="M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 1 6 6M18 3v6"/><path d="M15 6l3-3 3 3M3 6l3-3 3 3"/>'),
     merge: P('<path d="M6 3v4a5 5 0 0 0 5 5h2a5 5 0 0 1 5 5v4M18 3v4a5 5 0 0 1-3 4.6"/>'),
     explorer: P('<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'),
+    bell: P('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
     warn: P('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>'),
     sun: P('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
     trash: P('<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/>'),
@@ -3669,6 +3776,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       '<div class="grid3"><div class="card"><h3>Continue research</h3>' + (searches.length ? '<ul class="list">' + searches.map((s, i) => '<li><button data-search="' + i + '"><span>' + esc(s.label) + '<br><span class="small muted">' + esc(s.description || '') + ' · ' + s.count + ' locations</span></span><span class="when">' + D().ago(s.at) + '</span></button></li>').join('') + '</ul>' : '<p class="muted small">Your searches will appear here.</p>') + '</div>' +
       '<div class="card"><h3>Recently viewed</h3>' + (recent.length ? '<ul class="list">' + recent.map((r) => '<li><button data-open="' + esc(r.id) + '"><span>' + esc(r.name) + '</span><span class="when">' + D().ago(r.at) + '</span></button></li>').join('') + '</ul>' : '<p class="muted small">Locations you open will appear here.</p>') + '</div>' +
       '<div class="card"><h3>Collections</h3>' + (cols.length ? '<ul class="list">' + cols.map((c) => '<li><button data-col="' + esc(c.id) + '"><span><span class="colsw" style="background:' + esc(c.color) + '"></span>' + esc(c.name) + '</span><span class="when">' + c.items.length + '</span></button></li>').join('') + '</ul>' : '<p class="muted small">Group saved places into private collections from any dossier.</p>') + '</div></div>' +
+      W.updatesRow() +
       '<div class="grid3"><div class="card"><h3>How RELIC weighs evidence</h3><p class="small">Every place carries five separate judgements: <b>identity</b> (are the sources about the same place), <b>history</b>, <b>current status</b>, <b>access</b> and <b>freshness</b>. There is no single “abandonment score”, and a closed business is never treated as an empty building.</p><p class="small muted">Status and history are never permission to visit.</p></div>' +
       '<div class="card"><h3>Visit legitimately</h3><p class="small muted">Annual open-days programmes open buildings that are normally closed.</p>' + linkList(OPEN_DAYS) + '</div>' +
       '<div class="card"><h3>Research further</h3><p class="small muted">Archives RELIC links to but does not search automatically.</p>' + linkList(RESEARCH_LINKS.slice(0, 6)) + '</div></div></div>';
@@ -3678,6 +3786,25 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     v.querySelectorAll('[data-search]').forEach((b) => b.addEventListener('click', () => { const s = d.searches[+b.dataset.search]; $('#q').value = s.label; A().runArea(R.geocode.makeArea(s.candidate, { mode: s.mode, radiusKm: s.radiusKm, polygon: s.geometry, bounds: s.geometry ? R.geo.bboxOfGeometry(s.geometry) : null, units: A().state.units })); }));
     v.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { if (A().findEntity(b.dataset.open)) A().openEntity(b.dataset.open, true); else D().toast('That location is not in the current results or your library. Search its area again.', 'warn'); }));
     v.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => { W.openCollection = b.dataset.col; A().go('library'); }));
+    v.querySelectorAll('[data-feed]').forEach((b) => b.addEventListener('click', () => { const f = R.store.list('feed').find((x) => x.id === b.dataset.feed); if (f) { f.read = true; R.store.save(); } R.explorerUI.tab = 'watch'; A().go('explorer'); }));
+    v.querySelectorAll('[data-watch]').forEach((b) => b.addEventListener('click', () => { R.explorerUI.tab = 'watch'; A().go('explorer'); }));
+    const mr = v.querySelector('#markRead'); if (mr) mr.addEventListener('click', () => R.watchUI.markRead());
+    v.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => { const [k, id] = b.dataset.up.split(':'); const X = R.explorerUI, L = (n) => R.store.list(n); if (k === 'plan') X.planDialog(id); if (k === 'event') X.eventDialog(L('events').find((x) => x.id === id)); if (k === 'perm') X.permissionDialog(L('permissions').find((x) => x.id === id)); }));
+  };
+  /* Home: Area Watch updates, followed areas, and what is coming up in the next 30 days. */
+  W.updatesRow = () => {
+    const feed = R.store.list('feed').filter((f) => f.kind === 'watch').slice(0, 6), unread = feed.filter((f) => !f.read).length;
+    const ws = R.store.list('watches').slice(0, 6);
+    const now = new Date(), t = now.toISOString().slice(0, 10), end = new Date(now.getTime() + 30 * 864e5).toISOString().slice(0, 10);
+    const up = [].concat(
+      R.store.list('plans').filter((p) => p.date >= t && p.date <= end).map((p) => ({ d: p.date, k: 'plan:' + p.id, l: 'Plan: ' + p.name })),
+      R.store.list('events').filter((v) => (v.dateTo || v.dateFrom) >= t && v.dateFrom <= end).map((v) => ({ d: v.dateFrom, k: 'event:' + v.id, l: 'Event: ' + v.name })),
+      R.store.list('permissions').filter((p) => p.status === 'granted' && p.validUntil && p.validUntil >= t && p.validUntil <= end).map((p) => ({ d: p.validUntil, k: 'perm:' + p.id, l: 'Permission ends: ' + (p.placeName || 'place') }))
+    ).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 6);
+    const day = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    return '<div class="grid3"><div class="card"><h3>Updates' + (unread ? ' <span class="badge inline">' + unread + '</span>' : '') + '</h3>' + (feed.length ? '<ul class="list">' + feed.map((f) => '<li><button data-feed="' + esc(f.id) + '"' + (f.read ? '' : ' class="unread"') + '><span>' + esc(f.text) + '</span><span class="when">' + D().ago(f.at) + '</span></button></li>').join('') + '</ul>' + (unread ? '<div class="toolbar"><button class="btn sm ghost" id="markRead">Mark all read</button></div>' : '') : '<p class="muted small">Changes in areas you follow appear here. RELIC checks them only while it is open.</p>') + '</div>' +
+      '<div class="card"><h3>Followed areas</h3>' + (ws.length ? '<ul class="list">' + ws.map((w) => '<li><button data-watch="' + esc(w.id) + '"><span>' + esc(w.label) + '<br><span class="small muted">' + esc(((w.history || [])[0] || {}).summary || 'Baseline recorded') + '</span></span><span class="when">' + D().ago(w.lastChecked) + '</span></button></li>').join('') + '</ul>' : '<p class="muted small">Use the bell above any results list to follow that area.</p>') + '</div>' +
+      '<div class="card"><h3>Coming up</h3>' + (up.length ? '<ul class="list">' + up.map((u) => '<li><button data-up="' + esc(u.k) + '"><span>' + esc(u.l) + '</span><span class="when">' + day(u.d) + '</span></button></li>').join('') + '</ul>' : '<p class="muted small">Plans, events and permission end dates in the next 30 days.</p>') + '</div></div>';
   };
   /* The home "survey plate": contour lines, a survey grid and an arched ruin under a compass. */
   W.plateSvg = () => {
@@ -3865,12 +3992,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     const sel = (id, opts, val) => '<select class="ctl" id="' + id + '">' + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
     $('#view-settings').innerHTML = '<div class="page" style="max-width:860px"><h1>Settings</h1>' +
       '<div class="toolbar"><input type="search" id="setQ" placeholder="Search settings" aria-label="Search settings"></div>' +
-      '<section class="card" data-s="general units radius depth"><h3>General</h3><div class="field"><span>Units</span>' + sel('sUnits', [['mi', 'Miles'], ['km', 'Kilometres']], st.units) + '</div><div class="field"><span>Default search radius</span>' + sel('sRadius', [1, 3, 5, 10, 25, 50].map((r) => [r, r + ' ' + st.units]), st.defaultRadius) + '</div><div class="field"><span>Default research depth</span>' + sel('sDepth', [['quick', 'Quick discovery'], ['deep', 'Deep research (adds brownfield land registers)']], st.defaultMode) + '</div></section>' +
-      '<section class="card" data-s="appearance theme density font motion" style="margin-top:14px"><h3>Appearance</h3><div class="field"><span>Theme</span>' + sel('sTheme', [['dark', 'Relic (dark)'], ['light', 'Parchment (light)']], st.theme || 'dark') + '</div><div class="field"><span>Interface density</span>' + sel('sDensity', [['comfortable', 'Comfortable'], ['compact', 'Compact']], st.density) + '</div><div class="field"><span>Text size</span>' + sel('sFont', [['normal', 'Standard'], ['large', 'Large']], st.fontSize || 'normal') + '</div><div class="checks"><label><input type="checkbox" id="sMotion"' + (st.reducedMotion ? ' checked' : '') + '> Reduce motion (your system preference is also respected)</label></div></section>' +
+      '<section class="card" data-s="general units radius depth"><h3>General</h3><div class="field"><span>Units</span>' + sel('sUnits', [['mi', 'Miles'], ['km', 'Kilometres']], st.units) + '</div><div class="field"><span>Default search radius</span>' + sel('sRadius', [1, 3, 5, 10, 25, 50].map((r) => [r, r + ' ' + st.units]), st.defaultRadius) + '</div><div class="field"><span>Default research depth</span>' + sel('sDepth', [['quick', 'Quick discovery'], ['deep', 'Deep research (adds brownfield land registers)']], st.defaultMode) + '</div><div class="field"><span>Date format</span>' + sel('sDateFmt', [['long', '4 Dec 2026'], ['iso', '2026-12-04']], st.dateFormat || 'long') + '</div></section>' +
+      '<section class="card" data-s="appearance theme density font motion" style="margin-top:14px"><h3>Appearance</h3><div class="field"><span>Theme</span>' + sel('sTheme', [['dark', 'Relic (dark)'], ['light', 'Parchment (light)'], ['contrast', 'High contrast']], st.theme || 'dark') + '</div><div class="field"><span>Interface density</span>' + sel('sDensity', [['comfortable', 'Comfortable'], ['compact', 'Compact']], st.density) + '</div><div class="field"><span>Text size</span>' + sel('sFont', [['normal', 'Standard'], ['large', 'Large']], st.fontSize || 'normal') + '</div><div class="checks"><label><input type="checkbox" id="sMotion"' + (st.reducedMotion ? ' checked' : '') + '> Reduce motion (your system preference is also respected)</label></div></section>' +
       '<section class="card" data-s="maps style maptiler nls historic key" style="margin-top:14px"><h3>Maps</h3><div class="field"><span>Default map style</span>' + sel('sStyle', R.mapstyles.STYLES.map((s) => [s.id, s.label]), st.mapStyle) + '</div><label class="field"><span>MapTiler API key (for NLS historic maps in Time Machine)</span><input type="password" id="sKey" value="' + esc(R.store.secret('maptiler')) + '" autocomplete="off" placeholder="Paste your key"><span class="hint">Free for non-commercial use up to 100,000 tiles a month at maptiler.com. ' + (R.desktop && R.desktop.active ? 'Stored in Windows Credential Manager.' : 'In the browser build the key is kept in this device\'s local storage; the desktop app stores it in Windows Credential Manager.') + '</span></label></section>' +
       '<section class="card" data-s="research sources enable disable" style="margin-top:14px"><h3>Research sources</h3><p class="small muted">Turn off sources you do not want queried. Turned-off sources show as “Disabled” in coverage.</p><div class="checks">' + R.connectors.list().map((c) => '<label><input type="checkbox" data-src="' + c.id + '"' + (disabled.has(c.id) ? '' : ' checked') + '> ' + esc(c.name) + ' <span class="small muted">(' + esc(c.coverage.length === 4 ? 'UK' : c.coverage.join(', ')) + ')</span></label>').join('') + '</div></section>' +
       '<section class="card" data-s="storage backup export import clear data" style="margin-top:14px"><h3>Storage and backup</h3><p class="small">RELIC data on this device: about ' + kb + ' KB' + (R.store.persistent ? '' : ' (<b>local storage unavailable: data is lost when RELIC closes</b>)') + '.</p><div class="toolbar"><button class="btn sm" id="sExport">' + D().ICON.export + ' Export all data</button><label class="btn sm">Import data<input type="file" id="sImport" accept=".json,application/json" hidden></label><button class="btn sm danger" id="sClear">' + D().ICON.trash + ' Clear all data</button></div><p class="small muted">A backup copy is kept automatically before any import, upgrade or clear.</p></section>' +
-      '<section class="card" data-s="privacy analytics account" style="margin-top:14px"><h3>Privacy</h3><p class="small">No account, no analytics, no tracking. Saved places, notes and collections never leave this device unless you export them. Searches go directly from your computer to each public source listed under Sources; those providers see your IP address as with any website.</p></section>' +
+      '<section class="card" data-s="privacy analytics account local-only offline network" style="margin-top:14px"><h3>Privacy and network</h3><p class="small">No account, no analytics, no tracking. Saved places, notes, journal, permissions and collections never leave this device unless you export them. Searches go directly from your computer to each public source listed under Sources; those providers see your IP address as with any website.</p><div class="checks"><label><input type="checkbox" id="sLocal"' + (st.localOnly ? ' checked' : '') + '> Local-only mode: do not contact any online source (library, journal and cached results still work)</label></div></section>' +
+      '<section class="card" data-s="area watch follow notifications updates" style="margin-top:14px"><h3>Area Watch</h3><div class="checks"><label><input type="checkbox" id="sWatch"' + (st.watchAuto !== false ? ' checked' : '') + '> Re-check followed areas automatically while RELIC is open</label></div><p class="small muted">Checks run one at a time, at each area\'s chosen frequency, and stop when you start your own search. Nothing runs while RELIC is closed.</p></section>' +
+      '<section class="card" data-s="sound audio volume" style="margin-top:14px"><h3>Sound</h3><div class="checks"><label><input type="checkbox" id="sSound"' + (st.sound ? ' checked' : '') + '> Play short sounds when research finishes, a place is saved, or Area Watch finds changes</label></div><div class="field"><label for="sVol">Volume</label><input type="range" id="sVol" min="0" max="100" value="' + (st.soundVolume == null ? 40 : st.soundVolume) + '"></div><button class="btn sm" id="sTest">Test sound</button></section>' +
+      '<section class="card" data-s="advanced budget limits requests rate api" style="margin-top:14px"><h3>Advanced: daily request limits</h3><p class="small muted">Optional caps per provider for this device, per day (blank = no cap). RELIC already spaces requests to respect each provider; caps are for your own control. A capped source shows as “Skipped: request budget reached”.</p><table class="budgets"><thead><tr><th>Provider</th><th>Used today</th><th>Daily cap</th></tr></thead><tbody>' + W.BUDGET_HOSTS.map((h) => '<tr><td>' + esc(h) + '</td><td>' + (((R.store.data().usage || {})[R.http.dayKey() + ' ' + h]) || 0) + '</td><td><input type="number" min="0" step="1" data-budget="' + esc(h) + '" value="' + esc((st.budgets || {})[h] || '') + '" aria-label="Daily cap for ' + esc(h) + '"></td></tr>').join('') + '</tbody></table></section>' +
       '<section class="card" data-s="about shortcuts keyboard version" style="margin-top:14px"><h3>About and shortcuts</h3><p class="small">RELIC ' + esc(R.VERSION || '') + ' · research build. <kbd>Ctrl</kbd>+<kbd>K</kbd> command palette · <kbd>/</kbd> search · <kbd>Ctrl</kbd>+<kbd>B</kbd> sidebar · <kbd>Esc</kbd> close dossier or tool · <kbd>Shift</kbd>+click a category to show only that category.</p></section></div>';
     const v = $('#view-settings');
     const bind = (id, key, after) => v.querySelector('#' + id).addEventListener('change', (e) => { R.store.setting(key, e.target.type === 'checkbox' ? e.target.checked : e.target.value); if (after) after(e.target.value); });
@@ -3882,6 +4012,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     bind('sFont', 'fontSize', () => { A().applyAppearance(); });
     bind('sMotion', 'reducedMotion', () => A().applyAppearance());
     bind('sStyle', 'mapStyle', (s) => R.mapview.setStyle(s));
+    bind('sDateFmt', 'dateFormat', (f) => { U().dateStyle = f; });
+    bind('sLocal', 'localOnly', () => { A().netState(); D().toast(R.store.setting('localOnly') ? 'Local-only mode on: RELIC will not contact online sources.' : 'Local-only mode off.'); });
+    bind('sWatch', 'watchAuto');
+    bind('sSound', 'sound', () => { if (R.store.setting('sound')) R.sound.play('save'); });
+    v.querySelector('#sVol').addEventListener('change', (e) => { R.store.setting('soundVolume', +e.target.value); R.sound.play('save', true); });
+    v.querySelector('#sTest').addEventListener('click', () => { if (!R.sound.play('done', true)) D().toast('Sound is not available here.', 'warn'); });
+    v.querySelectorAll('[data-budget]').forEach((i) => i.addEventListener('change', () => { const b = Object.assign({}, R.store.setting('budgets') || {}); const n = parseInt(i.value, 10); if (n > 0) b[i.dataset.budget] = n; else delete b[i.dataset.budget]; R.store.setting('budgets', b); }));
     v.querySelector('#sKey').addEventListener('change', (e) => { Promise.resolve(R.store.secret('maptiler', e.target.value.trim())).then(() => D().toast(e.target.value.trim() ? 'Key saved' : 'Key removed')).catch((err) => D().toast('Could not save key: ' + err, 'err')); });
     v.querySelectorAll('[data-src]').forEach((c) => c.addEventListener('change', () => { const s = new Set(R.store.setting('disabledSources') || []); if (c.checked) s.delete(c.dataset.src); else s.add(c.dataset.src); R.store.setting('disabledSources', Array.from(s)); }));
     v.querySelector('#sExport').addEventListener('click', () => { if (!D().download('RELIC data ' + U().todayISO() + '.json', R.store.exportAll(), 'application/json')) D().copy(R.store.exportAll()); });
@@ -3890,6 +4027,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     v.querySelector('#setQ').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); v.querySelectorAll('section[data-s]').forEach((s) => { s.hidden = q && !(s.dataset.s + ' ' + s.textContent).toLowerCase().includes(q); }); });
   };
 
+  W.BUDGET_HOSTS = ['api.postcodes.io', 'nominatim.openstreetmap.org', 'overpass-api.de', 'query.wikidata.org', 'www.wikidata.org', 'services-eu1.arcgis.com', 'services2.arcgis.com', 'inspire.hes.scot', 'datamap.gov.wales', 'www.planning.data.gov.uk', 'api.gdeltproject.org', 'commons.wikimedia.org', 'en.wikipedia.org', 'api.open-meteo.com', 'router.project-osrm.org'];
   W.discover = () => {};
   R.views = W;
 })(globalThis.RELIC = globalThis.RELIC || {});
@@ -3925,7 +4063,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 
   /* ---------- workspace ---------- */
   XU.render = () => {
-    const tabs = [['journal', 'Journal'], ['permissions', 'Permissions'], ['plans', 'Plans'], ['events', 'Events'], ['calendar', 'Calendar']];
+    const tabs = [['journal', 'Journal'], ['permissions', 'Permissions'], ['plans', 'Plans'], ['events', 'Events'], ['calendar', 'Calendar'], ['watch', 'Area Watch']];
     $('#view-explorer').innerHTML = '<div class="page"><h1>Explorer</h1><p class="muted">Your visit journal, permissions, plans and events. Private, on this device only. RELIC plans visits only to places with evidenced public access, your recorded written permission, or an official open day.</p>' +
       '<div class="tabs xtabs" role="tablist">' + tabs.map(([k, l]) => '<button class="tab" role="tab" data-xtab="' + k + '" aria-selected="' + (XU.tab === k) + '">' + l + '</button>').join('') + '</div><div id="xbody"></div></div>';
     document.querySelectorAll('[data-xtab]').forEach((b) => b.addEventListener('click', () => { XU.tab = b.dataset.xtab; XU.render(); }));
@@ -4002,7 +4140,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       if (!j.title && !j.notes && !j.photos.length) { D().toast('Add a title, notes or a photograph first.', 'warn'); return; }
       for (const id of j.removed || []) await R.media.remove(id);
       delete j.removed; delete j.dateFromPhoto;
-      St().upsert('journal', j); dlg.close(); D().toast('Journal entry saved'); XU.feed('journal', 'Journal: ' + (j.title || placeName(j)));
+      St().upsert('journal', j); dlg.close(); D().toast('Journal entry saved');
       if ($('#view-explorer') && !$('#view-explorer').hidden) XU.render();
     });
     const ex = root.querySelector('[data-x="export"]'); if (ex) ex.addEventListener('click', () => { collect(); XU.exportEntry(j); });
@@ -4093,7 +4231,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       if (p.validFrom && p.validUntil && p.validUntil < p.validFrom) { D().toast('The end date is before the start date.', 'warn'); return; }
       if (p.status === 'granted' && !p.scope) { D().toast('Record what the permission covers (scope) before marking it granted.', 'warn'); return; }
       if (newDoc) { if (p.docId) await R.media.remove(p.docId); p.docId = await R.media.put(newDoc, { name: newDoc.name }); p.docName = newDoc.name; }
-      St().upsert('permissions', p); dlg.close(); D().toast('Permission record saved'); XU.feed('permission', 'Permission ' + (E().PERMISSION_STATES[p.status] || p.status).toLowerCase() + ': ' + placeName(p));
+      St().upsert('permissions', p); dlg.close(); D().toast('Permission record saved');
       XU.refreshIfOpen();
     });
     const del = root.querySelector('[data-x="del"]'); if (del) del.addEventListener('click', async () => {
@@ -4246,7 +4384,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
       if (!v.name || !v.dateFrom) { D().toast('An event needs a name and a date.', 'warn'); return; }
       if (v.dateTo < v.dateFrom) { D().toast('The end date is before the start date.', 'warn'); return; }
       for (const k of ['source', 'booking']) if (v[k] && !/^https:\/\//i.test(v[k])) { D().toast('Links must start with https://', 'warn'); return; }
-      St().upsert('events', v); dlg.close(); D().toast('Event saved'); XU.feed('event', 'Event: ' + v.name + ' · ' + fmtDay(v.dateFrom)); XU.refreshIfOpen();
+      St().upsert('events', v); dlg.close(); D().toast('Event saved'); XU.refreshIfOpen();
     });
     const del = root.querySelector('[data-x="del"]'); if (del) del.addEventListener('click', () => { if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Delete this event?'; return; } St().removeFrom('events', v.id); dlg.close(); XU.refreshIfOpen(); });
   };
@@ -4311,13 +4449,165 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     }));
   };
 
+  XU.watch = (el) => R.watchUI.renderTab(el);
   XU.refreshIfOpen = () => { const v = $('#view-explorer'); if (v && !v.hidden) XU.render(); };
-  /* Activity feed on Home (local events only; Area Watch adds research changes). */
-  XU.feed = (kind, text) => { if (St().addFeed) St().addFeed({ kind, text }); };
 
   R.explorerUI = XU;
   R.views = R.views || {};
   R.views.explorer = XU.render;
+})(globalThis.RELIC = globalThis.RELIC || {});
+
+</script>
+<script>/* src/ui/watch.js */
+/* RELIC Area Watch: followed areas are re-checked only while RELIC is open,
+   at the frequency the user chose, one at a time, and never in local-only mode.
+   Changes go to the Updates feed on Home. Nothing runs in the background when closed. */
+(function (R) {
+  'use strict';
+  const WU = { running: null, timer: null };
+  const D = () => R.dom, U = () => R.util, esc = (s) => R.util.esc(s), St = () => R.store;
+  const list = () => St().list('watches');
+  const plainArea = (a) => JSON.parse(JSON.stringify(a));
+
+  WU.findFor = (area) => list().find((w) => w.label === area.label && w.description === area.description);
+
+  WU.follow = (job) => {
+    if (!job || !job.area) return null;
+    const existing = WU.findFor(job.area);
+    if (existing) { D().toast('You already follow ' + existing.label); return existing; }
+    const w = {
+      id: U().uid('watch'), label: job.area.label, description: job.area.description, area: plainArea(job.area),
+      categories: (job.params && job.params.categories) || [], frequencyDays: 7, paused: false,
+      lastChecked: job.finishedAt || new Date().toISOString(), baseline: R.watch.fingerprint(job.entities, job.articles), history: []
+    };
+    St().upsert('watches', w);
+    D().toast('Following ' + w.label + '. RELIC re-checks it weekly while the app is open.');
+    return w;
+  };
+  WU.unfollow = (id) => { if (WU.running && WU.running.id === id) WU.cancel(); St().removeFrom('watches', id); };
+
+  WU.cancel = () => { if (WU.running) { WU.running.job.cancel(); WU.running = null; WU.paint(); } };
+
+  /* Re-run the research for a followed area and record the differences. */
+  WU.check = async (id) => {
+    const w = list().find((x) => x.id === id);
+    if (!w || WU.running) return null;
+    if (St().setting('localOnly')) { D().toast('Local-only mode is on, so Area Watch cannot check online sources.', 'warn'); return null; }
+    if (navigator.onLine === false) { D().toast('You appear to be offline. Area Watch will try again later.', 'warn'); return null; }
+    const params = { area: w.area, mode: 'quick', categories: w.categories || [], disabledSources: St().setting('disabledSources') || [], overrides: St().data().overrides };
+    const job = R.pipeline.run(params, {});
+    WU.running = { id: w.id, job, startedAt: Date.now() };
+    WU.paint();
+    let j;
+    try { j = await job.promise; } catch (e) { WU.running = null; WU.paint(); D().toast('Area Watch check failed: ' + e.message, 'warn'); return null; }
+    WU.running = null;
+    if (j.cancelled) { WU.paint(); return null; }
+    const states = Object.entries(j.sources);
+    const ok = states.filter(([, s]) => s.state === 'ok' || s.state === 'zero').map(([k]) => k);
+    const failed = states.filter(([, s]) => /failed|restricted|skipped-budget/.test(s.state)).map(([, s]) => s.name);
+    const after = R.watch.fingerprint(j.entities, j.articles);
+    const fresh = list().find((x) => x.id === id) || w;
+    const changes = R.watch.diff(fresh.baseline, after, ok);
+    const summary = R.watch.summary(changes);
+    fresh.baseline = R.watch.nextBaseline(fresh.baseline, after, ok);
+    fresh.lastChecked = new Date().toISOString();
+    fresh.history = [{ at: fresh.lastChecked, summary, changes, failedSources: failed, found: j.entities.length }].concat(fresh.history || []).slice(0, 20);
+    St().upsert('watches', fresh);
+    if (changes.length) {
+      St().addFeed({ kind: 'watch', watchId: fresh.id, text: fresh.label + ': ' + summary, changes: changes.slice(0, 12) });
+      D().toast('Area Watch · ' + fresh.label + ': ' + summary, '', 7000);
+      R.ui && R.ui.sound && R.ui.sound('alert');
+    }
+    WU.paint();
+    return { changes, failed };
+  };
+
+  /* While open: check due areas one at a time, starting shortly after launch. */
+  WU.start = () => {
+    clearTimeout(WU.timer);
+    const tick = async () => {
+      const app = R.app && R.app.state;
+      const auto = St().setting('watchAuto') !== false;
+      if (auto && !WU.running && !(app && app.running) && navigator.onLine !== false && !St().setting('localOnly')) {
+        const due = list().find((w) => R.watch.due(w));
+        if (due) await WU.check(due.id);
+      }
+      WU.timer = setTimeout(tick, 120000);
+    };
+    WU.timer = setTimeout(tick, 20000);
+  };
+
+  WU.unread = () => (St().list('feed') || []).filter((f) => !f.read).length;
+  WU.markRead = () => { St().list('feed').forEach((f) => { f.read = true; }); St().save(); };
+
+  /* Badge on the Home nav button and any open Area Watch tab. */
+  WU.paint = () => {
+    const n = WU.unread(), b = document.querySelector('[data-nav="home"]');
+    if (b) { let s = b.querySelector('.badge'); if (n && !s) { s = document.createElement('span'); s.className = 'badge'; b.appendChild(s); } if (s) { if (n) s.textContent = n > 99 ? '99+' : n; else s.remove(); } }
+    if (R.explorerUI && R.explorerUI.tab === 'watch') R.explorerUI.refreshIfOpen();
+  };
+
+  WU.renderTab = (el) => {
+    const ws = list();
+    const running = WU.running;
+    let h = '<p class="small muted">Follow an area from its results (the bell button above the list). RELIC re-runs a quick discovery for each followed area at the frequency you choose, <b>only while RELIC is open</b>, and reports what changed. ' + (St().setting('localOnly') ? '<b>Local-only mode is on, so checks are paused.</b>' : '') + '</p>';
+    if (!ws.length) h += '<div class="empty"><h3>No followed areas</h3><p>Run a search, then choose “Follow this area”.</p></div>';
+    h += ws.map((w) => {
+      const last = (w.history || [])[0];
+      const isRun = running && running.id === w.id;
+      return '<div class="rec"><div class="rt"><b>' + esc(w.label) + '</b><span class="small muted">' + esc(w.description || '') + '</span><span style="flex:1"></span>' +
+        '<select class="ctl sm" data-freq="' + esc(w.id) + '" aria-label="Check frequency">' + Object.entries(R.watch.FREQUENCIES).map(([d, l]) => '<option value="' + d + '"' + (+d === (w.frequencyDays || 7) ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' +
+        '<button class="btn sm" data-wcheck="' + esc(w.id) + '"' + (running ? ' disabled' : '') + '>' + (isRun ? 'Checking…' : 'Check now') + '</button><button class="btn sm ghost" data-wpause="' + esc(w.id) + '">' + (w.paused ? 'Resume' : 'Pause') + '</button><button class="btn sm ghost" data-wopen="' + esc(w.id) + '">Open results</button><button class="btn sm ghost" data-wdel="' + esc(w.id) + '">Unfollow</button></div>' +
+        '<div class="small" style="margin-top:6px">Last checked ' + esc(D().ago(w.lastChecked)) + (w.paused ? ' · <b>paused</b>' : ' · next check ' + esc(nextText(w))) + (last ? ' · ' + esc(last.summary) + (last.failedSources && last.failedSources.length ? ' · <span class="muted">did not answer: ' + esc(last.failedSources.join(', ')) + '</span>' : '') : ' · baseline recorded') + '</div>' +
+        ((w.history || []).length ? '<details style="margin-top:6px"><summary class="small">History (' + w.history.length + ')</summary>' + w.history.map((hh) => '<div class="small" style="margin:6px 0"><b>' + esc(new Date(hh.at).toLocaleString('en-GB')) + '</b> · ' + esc(hh.summary) + ' · ' + hh.found + ' locations' + (hh.changes.length ? '<ul>' + hh.changes.slice(0, 15).map((c) => '<li>' + esc(c.text) + '</li>').join('') + (hh.changes.length > 15 ? '<li class="muted">and ' + (hh.changes.length - 15) + ' more</li>' : '') + '</ul>' : '') + '</div>').join('') + '</details>' : '') + '</div>';
+    }).join('');
+    el.innerHTML = h;
+    el.querySelectorAll('[data-freq]').forEach((s) => s.addEventListener('change', () => { const w = list().find((x) => x.id === s.dataset.freq); w.frequencyDays = +s.value; St().upsert('watches', w); WU.renderTab(el); }));
+    el.querySelectorAll('[data-wcheck]').forEach((b) => b.addEventListener('click', () => WU.check(b.dataset.wcheck)));
+    el.querySelectorAll('[data-wpause]').forEach((b) => b.addEventListener('click', () => { const w = list().find((x) => x.id === b.dataset.wpause); w.paused = !w.paused; St().upsert('watches', w); WU.renderTab(el); }));
+    el.querySelectorAll('[data-wopen]').forEach((b) => b.addEventListener('click', () => { const w = list().find((x) => x.id === b.dataset.wopen); R.app.runArea(w.area); }));
+    el.querySelectorAll('[data-wdel]').forEach((b) => b.addEventListener('click', () => { if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Unfollow?'; return; } WU.unfollow(b.dataset.wdel); WU.renderTab(el); }));
+  };
+  const nextText = (w) => { if (!w.lastChecked) return 'soon'; const t = new Date(new Date(w.lastChecked).getTime() + (w.frequencyDays || 7) * 864e5); return t <= new Date() ? 'when due (RELIC is open)' : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+
+  R.watchUI = WU;
+})(globalThis.RELIC = globalThis.RELIC || {});
+
+</script>
+<script>/* src/ui/sound.js */
+/* RELIC optional interface sounds: short tones synthesised with Web Audio (no audio files).
+   Off by default; volume and on/off in Settings → Sound. */
+(function (R) {
+  'use strict';
+  const SND = {};
+  let ctx = null;
+  const TONES = {
+    done: [[523.25, 0, 0.12], [783.99, 0.1, 0.18]],
+    save: [[659.25, 0, 0.1]],
+    alert: [[587.33, 0, 0.1], [739.99, 0.12, 0.1], [880, 0.24, 0.16]],
+    error: [[220, 0, 0.18], [196, 0.16, 0.22]]
+  };
+  SND.play = (kind, force) => {
+    const st = R.store ? R.store.data().settings : {};
+    if (!force && !st.sound) return false;
+    const notes = TONES[kind]; if (!notes) return false;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      const vol = Math.max(0, Math.min(1, (st.soundVolume == null ? 40 : st.soundVolume) / 100)) * 0.25;
+      const t0 = ctx.currentTime + 0.01;
+      notes.forEach(([f, at, dur]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(vol, t0 + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+        o.connect(g).connect(ctx.destination); o.start(t0 + at); o.stop(t0 + at + dur + 0.02);
+      });
+      return true;
+    } catch (e) { return false; }
+  };
+  R.ui = R.ui || {};
+  R.ui.sound = SND.play;
+  R.sound = SND;
 })(globalThis.RELIC = globalThis.RELIC || {});
 
 </script>
@@ -4359,12 +4649,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     A.restore();
     window.addEventListener('online', A.netState); window.addEventListener('offline', A.netState); A.netState();
     window.addEventListener('beforeunload', A.persistSession);
-    R.store.on(() => { if (S.view === 'library') R.views.library(); if (S.view === 'home') R.views.home(); });
+    R.store.on(() => { if (S.view === 'library') R.views.library(); if (S.view === 'home') R.views.home(); if (R.watchUI) R.watchUI.paint(); });
+    if (R.watchUI) { R.watchUI.paint(); R.watchUI.start(); }
   };
 
   A.applyAppearance = () => {
     const st = R.store.data().settings, root = document.documentElement;
     root.dataset.theme = st.theme || 'dark';
+    R.util.dateStyle = st.dateFormat || 'long';
     root.dataset.density = st.density || 'comfortable';
     root.dataset.fontsize = st.fontSize || 'normal';
     root.dataset.motion = st.reducedMotion ? 'reduced' : 'normal';
@@ -4373,10 +4665,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   };
 
   A.netState = () => {
-    const on = navigator.onLine !== false;
-    const el = $('#net'); el.classList.toggle('off', !on);
-    el.querySelector('span').textContent = on ? 'Online' : 'Offline: saved research only';
-    el.title = on ? 'Connected. Live sources available.' : 'Offline. Saved research and cached results remain available.';
+    const on = navigator.onLine !== false, local = !!R.store.setting('localOnly');
+    const el = $('#net'); el.classList.toggle('off', !on || local);
+    el.querySelector('span').textContent = local ? 'Local-only mode' : on ? 'Online' : 'Offline: saved research only';
+    el.title = local ? 'Local-only mode is on (Settings): RELIC is not contacting online sources.' : on ? 'Connected. Live sources available.' : 'Offline. Saved research and cached results remain available.';
   };
 
   /* ---------- top bar ---------- */
@@ -4494,6 +4786,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   };
 
   A.runArea = (area) => {
+    if (R.watchUI && R.watchUI.running) R.watchUI.cancel(); // your search takes priority over a background check
     A.go('discover');
     A.closeEntity(true);
     S.cached = null; $('#cachedBanner').hidden = true;
@@ -4659,9 +4952,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     S.selectedId = null;
     $('#panelHead').innerHTML = '<h2>' + (S.job ? esc(S.job.area.label) : 'Research results') + '</h2>' +
       '<div class="seg" role="group" aria-label="Layout"><button data-lay="split" aria-pressed="' + (S.layout === 'split') + '" title="Map and list">' + D().ICON.discover + '</button><button data-lay="list" aria-pressed="' + (S.layout === 'list') + '" title="List only">' + D().ICON.list + '</button><button data-lay="map" aria-pressed="' + (S.layout === 'map') + '" title="Map only">' + D().ICON.expand + '</button></div>' +
-      (S.job ? '<button class="icon-btn" id="areaReport" title="Export area report" aria-label="Export area report">' + D().ICON.export + '</button>' : '');
+      (S.job ? '<button class="icon-btn" id="followArea" title="' + (R.watchUI.findFor(S.job.area) ? 'You follow this area (Explorer → Area Watch)' : 'Follow this area: re-check it while RELIC is open') + '" aria-label="Follow this area" aria-pressed="' + !!R.watchUI.findFor(S.job.area) + '">' + D().ICON.bell + '</button><button class="icon-btn" id="areaReport" title="Export area report" aria-label="Export area report">' + D().ICON.export + '</button>' : '');
     $('#panelHead').querySelectorAll('[data-lay]').forEach((b) => b.addEventListener('click', () => { S.layout = b.dataset.lay; A.applyLayout(); A.renderList(); }));
     if ($('#areaReport')) $('#areaReport').addEventListener('click', A.areaReport);
+    if ($('#followArea')) $('#followArea').addEventListener('click', () => { const w = R.watchUI.findFor(S.job.area); if (w) { R.explorerUI.tab = 'watch'; A.go('explorer'); } else if (S.job.cancelled) D().toast('This research was cancelled; run it fully before following the area.', 'warn'); else { R.watchUI.follow(S.job); if (!S.selectedId) A.renderList(); } });
     if (!S.job) {
       body.innerHTML = '<div class="empty"><h3>Start with a place</h3><p>Search a UK town, city, village, postcode district or county above, or ask in plain words: <em>“former mills near Bradford”</em>, <em>“historic cinemas in Kent”</em>.</p><p class="small muted">RELIC queries official heritage registers, OpenStreetMap, Wikidata, planning data and news live, then shows how strong the evidence is for every place.</p></div>';
       return;

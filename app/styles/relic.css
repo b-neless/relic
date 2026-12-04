@@ -360,6 +360,26 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .kdot { margin-right: 8px; }
 .k-journal { background: var(--bronze); } .k-plan { background: var(--slate); } .k-event { background: var(--sage); } .k-perm { background: var(--amber); }
 @media (max-width: 900px) { .row2, .grid2 { grid-template-columns: 1fr; } .check { columns: 1; } }
+/* ---------- Area Watch, Updates, Settings tables ---------- */
+.nav { position: relative; }
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bronze); color: #1B211C; font-size: 11px; font-weight: 700; }
+.nav .badge { position: absolute; top: 6px; left: 30px; }
+.badge.inline { vertical-align: 2px; margin-left: 4px; }
+.list button.unread span:first-child { font-weight: 600; }
+.list button.unread span:first-child::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bronze); margin-right: 7px; vertical-align: 1px; }
+.ctl.sm { height: 30px; font-size: 12.5px; }
+#followArea[aria-pressed="true"] { color: var(--bronze); }
+table.budgets { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.budgets th, table.budgets td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
+table.budgets th { color: var(--ink3); font-weight: 600; border-top: 0; }
+table.budgets input { width: 110px; height: 30px; padding: 0 8px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 6px; }
+details summary { cursor: pointer; color: var(--ink2); }
+/* High contrast theme */
+:root[data-theme="contrast"] { --bg: #000; --bg2: #0a0a0a; --panel: #0d0d0d; --panel2: #141414; --line: #8a8a8a; --line2: #bdbdbd; --ink: #fff; --ink2: #f2f2f2; --ink3: #d6d6d6; --accent: #9be59d; --focus: #ffd34d; --bronze: #ffd34d; --sage: #9be59d; --amber: #ffbf3f; --clay: #ff9c8a; }
+:root[data-theme="contrast"] a { color: #9fd0ff; }
+:root[data-theme="contrast"] .btn, :root[data-theme="contrast"] .chip, :root[data-theme="contrast"] .ctl { border-color: #d6d6d6; }
+:root[data-theme="contrast"] :focus-visible { outline: 3px solid #ffd34d !important; outline-offset: 2px; }
+:root[data-theme="contrast"] .pill { color: #fff !important; border-color: #fff !important; }
 @media (max-width: 1100px) { .act-body { grid-template-columns: 1fr; } .grid3 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 860px) {
   .split, .split.list-only, .split.map-full { grid-template-columns: 1fr; grid-template-rows: 45vh 0 1fr; }

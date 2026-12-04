@@ -69,6 +69,22 @@ pub fn run() {
             let store = store::Store::open(dir.join("relic.sqlite"))?;
             app.manage(store);
 
+            // Keep the window on screen on small displays (first launch or a saved size from a bigger monitor).
+            if let Some(w) = app.get_webview_window("main") {
+                if let (Ok(Some(m)), Ok(sz)) = (w.current_monitor(), w.outer_size()) {
+                    let scale = m.scale_factor();
+                    let area = m.size().to_logical::<f64>(scale);
+                    let cur = sz.to_logical::<f64>(scale);
+                    if cur.width > area.width || cur.height > area.height - 48.0 {
+                        let _ = w.set_size(tauri::LogicalSize::new(
+                            (area.width * 0.94).max(960.0),
+                            ((area.height - 48.0) * 0.94).max(620.0),
+                        ));
+                        let _ = w.center();
+                    }
+                }
+            }
+
             let show = MenuItem::with_id(app, "show", "Show RELIC", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit RELIC", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;

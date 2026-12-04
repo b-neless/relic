@@ -10,7 +10,7 @@ import { rec, article, exifApp1 } from './fixtures/data-quality-cases.synthetic.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const core = path.join(here, '..', 'app', 'src', 'core');
 const ctx = vm.createContext({ console, setTimeout, clearTimeout, DOMException: class extends Error {} });
-for (const f of ['util', 'geo', 'taxonomy', 'lifecycle', 'news', 'status', 'resolve', 'safety', 'report', 'explorer']) {
+for (const f of ['util', 'geo', 'taxonomy', 'lifecycle', 'news', 'status', 'resolve', 'safety', 'report', 'explorer', 'watch']) {
   vm.runInContext(fs.readFileSync(path.join(core, f + '.js'), 'utf8'), ctx, { filename: f + '.js' });
 }
 const R = ctx.RELIC;
@@ -247,6 +247,35 @@ test('EXIF reader finds camera settings and GPS presence in a JPEG', () => {
   assert.equal(x.hasGps, true);
   assert.equal(R.explorer.exifDate(x), '2026-11-02');
   assert.match(R.explorer.cameraSummary(x), /ISO 400/);
+});
+
+/* ---------- Area Watch ---------- */
+const fpE = (id, name, status, sources, arts) => ({ id, name, status: { key: status, label: status }, access: { key: 'unknown', label: 'Unknown' }, records: sources.map((s, i) => ({ id: s + ':' + id + ':' + i, source: s })), articles: (arts || []).map((u) => ({ url: u })) });
+test('Area Watch reports new places, status changes and new news reports', () => {
+  const before = R.watch.fingerprint([fpE('a', 'Synthetic Mill', 'disused', ['osm']), fpE('b', 'Synthetic Chapel', 'unknown', ['nhle'])]);
+  const after = R.watch.fingerprint([fpE('a', 'Synthetic Mill', 'repurposed', ['osm'], ['https://example.invalid/n1']), fpE('b', 'Synthetic Chapel', 'unknown', ['nhle']), fpE('c', 'Synthetic Kiln', 'ruin', ['wikidata'])]);
+  const ch = R.watch.diff(before, after, ['osm', 'nhle', 'wikidata']);
+  const types = ch.map((c) => c.type).sort();
+  assert.equal(types.join(','), 'new,news,status');
+  assert.match(R.watch.summary(ch), /1 new/);
+});
+test('Area Watch never reports a place as gone when its source failed, and never as demolished', () => {
+  const before = R.watch.fingerprint([fpE('a', 'Synthetic Mill', 'disused', ['osm']), fpE('b', 'Synthetic Chapel', 'unknown', ['nhle'])]);
+  const after = R.watch.fingerprint([fpE('b', 'Synthetic Chapel', 'unknown', ['nhle'])]);
+  assert.equal(R.watch.diff(before, after, ['nhle']).length, 0); // OSM failed: no claim about the mill
+  const gone = R.watch.diff(before, after, ['nhle', 'osm']);
+  assert.equal(gone.length, 1);
+  assert.equal(gone[0].type, 'missing');
+  assert.match(gone[0].text, /not evidence of demolition/);
+  const next = R.watch.nextBaseline(before, after, ['nhle']);
+  assert.ok(next.entities.a, 'unchecked place kept in baseline');
+  assert.equal(R.watch.diff(next, R.watch.fingerprint([fpE('a', 'Synthetic Mill', 'disused', ['osm']), fpE('b', 'Synthetic Chapel', 'unknown', ['nhle'])]), ['osm', 'nhle']).length, 0);
+});
+test('Area Watch due dates follow the chosen frequency and pause', () => {
+  const w = { lastChecked: '2026-12-01T10:00:00Z', frequencyDays: 7 };
+  assert.equal(R.watch.due(w, '2026-12-04T10:00:00Z'), false);
+  assert.equal(R.watch.due(w, '2026-12-08T10:00:01Z'), true);
+  assert.equal(R.watch.due(Object.assign({}, w, { paused: true }), '2027-01-01T00:00:00Z'), false);
 });
 
 const pass = results.filter((r) => r[0] === 'PASS').length;

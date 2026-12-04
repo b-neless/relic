@@ -59,8 +59,14 @@ jobs:
         shell: bash
         run: npx --yes @tauri-apps/cli@2 build --ci 2>&1 | tee ci-build.txt
 
-      - name: Install, launch, screenshot, uninstall
+      - name: Test tools (playwright-core, used only to drive the installed app over CDP)
+        shell: bash
+        run: npm i --prefix ci-tools --no-audit --no-fund playwright-core@1.49.1
+
+      - name: Install, launch, in-app test, uninstall
         shell: pwsh
+        env:
+          RELIC_E2E_TOOLS: ${{ github.workspace }}\ci-tools
         run: ./scripts/ci-windows-smoke.ps1
 
       - name: Upload installer
@@ -87,7 +93,7 @@ jobs:
         run: |
           mkdir -p evidence/ci-windows
           cp -f ci-unit.txt ci-build.txt evidence/ci-windows/ 2>/dev/null || true
-          cp -f ci-smoke.txt ci-*.png evidence/ci-windows/ 2>/dev/null || true
+          cp -f ci-smoke.txt ci-e2e.txt ci-e2e.json ci-*.png evidence/ci-windows/ 2>/dev/null || true
           tail -c 60000 evidence/ci-windows/ci-build.txt > evidence/ci-windows/ci-build-tail.txt 2>/dev/null || true
           rm -f evidence/ci-windows/ci-build.txt
           echo "run ${{ github.run_number }} · commit ${{ github.sha }} · $(date -u +%FT%TZ)" > evidence/ci-windows/RUN.txt

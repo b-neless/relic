@@ -27,7 +27,7 @@
 
   /* ---------- workspace ---------- */
   XU.render = () => {
-    const tabs = [['journal', 'Journal'], ['permissions', 'Permissions'], ['plans', 'Plans'], ['events', 'Events'], ['calendar', 'Calendar']];
+    const tabs = [['journal', 'Journal'], ['permissions', 'Permissions'], ['plans', 'Plans'], ['events', 'Events'], ['calendar', 'Calendar'], ['watch', 'Area Watch']];
     $('#view-explorer').innerHTML = '<div class="page"><h1>Explorer</h1><p class="muted">Your visit journal, permissions, plans and events. Private, on this device only. RELIC plans visits only to places with evidenced public access, your recorded written permission, or an official open day.</p>' +
       '<div class="tabs xtabs" role="tablist">' + tabs.map(([k, l]) => '<button class="tab" role="tab" data-xtab="' + k + '" aria-selected="' + (XU.tab === k) + '">' + l + '</button>').join('') + '</div><div id="xbody"></div></div>';
     document.querySelectorAll('[data-xtab]').forEach((b) => b.addEventListener('click', () => { XU.tab = b.dataset.xtab; XU.render(); }));
@@ -104,7 +104,7 @@
       if (!j.title && !j.notes && !j.photos.length) { D().toast('Add a title, notes or a photograph first.', 'warn'); return; }
       for (const id of j.removed || []) await R.media.remove(id);
       delete j.removed; delete j.dateFromPhoto;
-      St().upsert('journal', j); dlg.close(); D().toast('Journal entry saved'); XU.feed('journal', 'Journal: ' + (j.title || placeName(j)));
+      St().upsert('journal', j); dlg.close(); D().toast('Journal entry saved');
       if ($('#view-explorer') && !$('#view-explorer').hidden) XU.render();
     });
     const ex = root.querySelector('[data-x="export"]'); if (ex) ex.addEventListener('click', () => { collect(); XU.exportEntry(j); });
@@ -195,7 +195,7 @@
       if (p.validFrom && p.validUntil && p.validUntil < p.validFrom) { D().toast('The end date is before the start date.', 'warn'); return; }
       if (p.status === 'granted' && !p.scope) { D().toast('Record what the permission covers (scope) before marking it granted.', 'warn'); return; }
       if (newDoc) { if (p.docId) await R.media.remove(p.docId); p.docId = await R.media.put(newDoc, { name: newDoc.name }); p.docName = newDoc.name; }
-      St().upsert('permissions', p); dlg.close(); D().toast('Permission record saved'); XU.feed('permission', 'Permission ' + (E().PERMISSION_STATES[p.status] || p.status).toLowerCase() + ': ' + placeName(p));
+      St().upsert('permissions', p); dlg.close(); D().toast('Permission record saved');
       XU.refreshIfOpen();
     });
     const del = root.querySelector('[data-x="del"]'); if (del) del.addEventListener('click', async () => {
@@ -348,7 +348,7 @@
       if (!v.name || !v.dateFrom) { D().toast('An event needs a name and a date.', 'warn'); return; }
       if (v.dateTo < v.dateFrom) { D().toast('The end date is before the start date.', 'warn'); return; }
       for (const k of ['source', 'booking']) if (v[k] && !/^https:\/\//i.test(v[k])) { D().toast('Links must start with https://', 'warn'); return; }
-      St().upsert('events', v); dlg.close(); D().toast('Event saved'); XU.feed('event', 'Event: ' + v.name + ' · ' + fmtDay(v.dateFrom)); XU.refreshIfOpen();
+      St().upsert('events', v); dlg.close(); D().toast('Event saved'); XU.refreshIfOpen();
     });
     const del = root.querySelector('[data-x="del"]'); if (del) del.addEventListener('click', () => { if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Delete this event?'; return; } St().removeFrom('events', v.id); dlg.close(); XU.refreshIfOpen(); });
   };
@@ -413,9 +413,8 @@
     }));
   };
 
+  XU.watch = (el) => R.watchUI.renderTab(el);
   XU.refreshIfOpen = () => { const v = $('#view-explorer'); if (v && !v.hidden) XU.render(); };
-  /* Activity feed on Home (local events only; Area Watch adds research changes). */
-  XU.feed = (kind, text) => { if (St().addFeed) St().addFeed({ kind, text }); };
 
   R.explorerUI = XU;
   R.views = R.views || {};

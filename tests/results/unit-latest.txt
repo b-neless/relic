@@ -51,5 +51,8 @@ PASS | Planner accepts a dated open-day event only on its dates
 PASS | Planner accepts evidenced public access but never hazardous or demolished sites
 PASS | Trip legs are straight-line kilometres
 PASS | EXIF reader finds camera settings and GPS presence in a JPEG
+PASS | Area Watch reports new places, status changes and new news reports
+PASS | Area Watch never reports a place as gone when its source failed, and never as demolished
+PASS | Area Watch due dates follow the chosen frequency and pause
 
-53/53 passed · 2026-12-04T13:16:58.679Z · node v22.23.5
+56/56 passed · 2026-12-04T13:21:57.849Z · node v22.23.5

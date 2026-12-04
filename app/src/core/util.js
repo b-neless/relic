@@ -71,8 +71,10 @@
   };
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  U.dateStyle = 'long';
   U.fmtDate = (d) => {
     if (!d) return 'Date unknown';
+    if (U.dateStyle === 'iso') return String(d);
     const p = String(d).split('-');
     if (p.length === 1) return p[0];
     if (p.length === 2) return MONTHS[parseInt(p[1], 10) - 1] + ' ' + p[0];
