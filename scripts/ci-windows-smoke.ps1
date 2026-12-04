@@ -3,7 +3,7 @@
 #   window stay up -> screenshot -> relaunch -> silent uninstall -> verify removal. Writes ci-smoke.txt.
 # -InApp: install the CI TEST build (identical except a WebView2 debugging port), run scripts/ci-windows-e2e.mjs
 #   against the installed app, uninstall. Writes ci-inapp.txt. The release installer never has the debug port.
-param([string]$Installer = '', [switch]$InApp)
+param([string]$InstallerPath = '', [switch]$InApp)
 $ErrorActionPreference = 'Stop'
 $logName = if ($InApp) { 'ci-inapp.txt' } else { 'ci-smoke.txt' }
 $log = New-Object System.Collections.Generic.List[string]
@@ -20,7 +20,7 @@ function Shot($name) {
 }
 $result = 'FAIL'
 try {
-  $installer = if ($Installer) { Get-Item $Installer } else { Get-ChildItem 'src-tauri/target/release/bundle/nsis/*.exe' | Select-Object -First 1 }
+  $installer = if ($InstallerPath) { Get-Item $InstallerPath } else { Get-ChildItem 'src-tauri/target/release/bundle/nsis/*.exe' | Select-Object -First 1 }
   if (-not $installer) { throw 'No NSIS installer was produced' }
   Log "installer: $($installer.Name) ($([math]::Round($installer.Length / 1MB, 2)) MB)"
   $p = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -PassThru -Wait

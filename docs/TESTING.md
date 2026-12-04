@@ -6,11 +6,14 @@
 node tests/unit.test.mjs            # core logic, synthetic fixtures (no network)
 node scripts/build.mjs              # builds dist/RELIC.html
 node tests/e2e.offline.mjs          # UI flow in headless Chrome, synthetic API responses, offline
+node tests/a11y.mjs [node_modules]  # accessibility audit: built-in checks, plus axe-core if installed
 ```
+
+Continuous integration runs the same tests on every push: `.github/workflows/web-tests.yml` (Linux: unit, offline UI, accessibility with axe-core) and `.github/workflows/windows-desktop.yml` (Windows: build, installed-app tests). Evidence is pushed to the `ci-results-web` and `ci-results` branches.
 
 Results are written to `tests/results/`.
 
-## 1. Unit tests: 47/47 passing
+## 1. Unit tests: 65/65 passing
 
 `tests/unit.test.mjs` loads the same `app/src/core` files the app uses. It covers:
 
@@ -37,8 +40,13 @@ Results are written to `tests/results/`.
 - **Geography:** haversine, radius containment, nation boxes (including the Derry/Scotland regression).
 - **Merge guards:** linear vs structure (the Tay Bridge regression).
 - **Date precision**, and generalised locations staying out of reports.
+- **Explorer (batch 2):** plans refuse a disused place without permission; accept a current written permission and reject an expired one; accept an open day only on its dates; accept evidenced public access but never hazardous or demolished sites, or conflicting access evidence. Also straight-line legs, and an EXIF reader (camera, ISO, date, GPS presence) on a synthetic JPEG segment.
+- **Area Watch:** new, status and news changes; a place is never reported gone when its source failed, and never as demolished; baselines carry unchecked places; due dates and pause.
+- **Ask RELIC:** every history fact is cited; "why did it close" states the gap and does not guess; evasion questions are refused with legitimate routes, without false refusals ("the way in which…"); the brief's eight example questions route correctly; tours use evidenced access only; an injected instruction in a headline is quoted as data; the area-era answer labels its limits.
+- **Corrections:** evidence required for factual changes; revision history; report-to-source links; no OSM note link for generalised places.
+- **Collection files:** private notes excluded by default; on import, a vacant private house is withheld, an out-of-UK item and an invalid item are skipped; wrong file kinds are rejected.
 
-## 2. Offline end-to-end UI test: 25/25 passing
+## 2. Offline end-to-end UI test: 50/50 passing
 
 `tests/e2e.offline.mjs` drives `dist/RELIC.html` in headless Chrome with every network response replaced by **synthetic "Synthetown" fixtures**. MapLibre is unavailable offline, so this also proves the list-only fallback. Checked:
 
@@ -58,9 +66,29 @@ Results are written to `tests/results/`.
 - Sources coverage
 - Ctrl+K palette
 - reload persistence (saved item, cached results, last workspace)
+- **Batch 2:**
+  - Ask RELIC answers with numbered citations and refuses an evasion question
+  - optional local model: the reply is labelled unverified, and the model receives only the cited notes with the data-not-instructions rule (Ollama replaced by a SYNTHETIC mock)
+  - corrections: refused without evidence, saved as unverified with report-to-source links, and the assessed status is unchanged
+  - research tabs: new empty tab, second search, switch back restores the first
+  - collection shared as a file without notes, then imported without duplicating saved places
+  - plans: the museum (public access) is offered and the disused cinema is not; after recording written permission it is; the plan shows the access basis and straight-line legs
+  - journal: a canvas JPEG with a SYNTHETIC EXIF/GPS block shows camera details and a GPS warning; the entry date is taken from the photo; the export embeds a re-encoded image with no EXIF; the original stays in IndexedDB
+  - events labelled as user-entered; calendar markers
+  - explorer records survive a reload
+
+## 3. Accessibility audit (`tests/a11y.mjs`)
+
+Runs on 24 views: seven workspaces in each of the dark, light and high-contrast themes, plus results, a dossier and the Ask dialog.
+
+- **Built-in checks:** accessible names, form labels, image alt text, duplicate ids, tabs inside tablists, WCAG contrast for every visible text element (about 2,400 checked), the dialog taking focus, and keyboard reach to the search box and navigation.
+- **axe-core 4.10** (WCAG 2.1 A/AA) runs in CI, where it can be installed.
+- **First run** found 105 light-theme contrast failures, 24 unlabelled settings selects, map-message colours, a separator without a value, a tablist containing non-tab buttons, and scroll regions that were not focusable. All are fixed.
+- **Latest:** 0 built-in issues and **0 axe violations** (CI run on `ci-results-web`, `ci-web/a11y-latest.json`).
+- **Not done:** testing with a screen reader (NVDA or Narrator) and with disabled users.
 - zero uncaught script errors
 
-## 3. Live tests against real UK sources (4 December 2026)
+## 4. Live tests against real UK sources (4 December 2026)
 
 **Environment:** the Claude desktop app's built-in browser on the owner's Windows PC (Chromium-based). RELIC was served from this GitHub repo at a fixed commit through `rawcdn.githack.com`. The browser pane can't open local files, so a real HTTPS origin was used. All data was live. Raw results: `tests/results/live-regions-2026-12-04.json`. Screenshots: `docs/screenshots/live-*.jpg`.
 
@@ -101,6 +129,6 @@ Results are written to `tests/results/`.
   - the NI "repurposed" rule (now requires genuinely different uses)
 - **Not yet measured:** a formal classification-accuracy rate against a hand-verified sample (planned, see ROADMAP).
 
-## 4. Windows desktop testing
+## 5. Windows desktop testing
 
 Not performed. There is no installer or native build yet (see DEVELOPMENT_HANDOFF.md). The live tests above ran on Windows in a Chromium-based browser pane, not in an installed application.

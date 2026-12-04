@@ -6,43 +6,40 @@
 
 ## Run it
 
-1. Download `dist/RELIC.html` (or clone the repo).
-2. Open it in **Chrome or Edge** with an internet connection. Nothing to install.
-3. Type a town, postcode, county, or a question such as *"former mills near Bradford"*, then press **Scan**.
+**Windows app.** Download the latest `RELIC_0.2.0_x64-setup.exe` from this repository's Releases (or the `RELIC-windows-installer` artifact of the latest *Windows desktop build* workflow run) and run it. It installs for your user only; no administrator rights are needed. The installer is not code-signed yet, so Windows SmartScreen will warn first ("More info" → "Run anyway").
 
-Saved places, notes and collections stay in your browser on this device. Historic map comparison (Time Machine) needs a free non-commercial MapTiler key, added in Settings.
+**In a browser.** Open `dist/RELIC.html` in Chrome or Edge with an internet connection. Nothing to install.
 
-## What works now (batch 1)
+Then type a town, postcode, county, or a question such as *"former mills near Bradford"*, and press **Scan**.
 
-- UK place search with an ambiguity chooser. Radius, boundary, map-view and drawn-shape areas.
-- Live connectors:
-  - OpenStreetMap lifecycle features
-  - Wikidata
-  - Historic England listed buildings and Heritage at Risk
-  - Historic Environment Scotland listed buildings
-  - Cadw listed buildings
-  - NI Historic Environment Division (four registers)
-  - Brownfield registers (Deep mode)
-  - GDELT news (with link and import when the browser blocks it)
-- A 17-stage research pipeline with real progress, cancellation and partial results.
-- Entity resolution with reasons, refusing merges between different official IDs. Manual merge and split.
-- Five separate evidence assessments: identity, history, current status, access, freshness. Temporal reasoning and closure-language analysis.
-- Privacy and safety rules: no vacant private homes, no operational military or infrastructure, and hazardous underground features generalised to ~1 km.
-- MapLibre map with RELIC's own styles, clustering, shape plus colour markers, legend, measuring and drawing.
-- Dossiers with timeline, evidence, attributed Commons photos, Wikipedia summary, Historical Investigation, visiting information, light times and a permission-request template.
-- Library and private collections. Area, building and collection reports (Markdown, HTML, print/PDF, GeoJSON). Ctrl+K palette.
+Historic map comparison (Time Machine) and the Satellite and Topographic styles need a free non-commercial MapTiler key, added in Settings → Maps.
 
-Not yet built: the native Windows app and installer, SQLite storage, Journal, Expedition Planner, Area Watch, Community and the research assistant. Full, honest status: [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+## What it does
+
+- **Research:** UK place search with an ambiguity chooser; radius, boundary, map-view and drawn areas; research tabs.
+  - Live connectors: OpenStreetMap lifecycle features, Wikidata, Historic England listed buildings and Heritage at Risk, Historic Environment Scotland, Cadw, NI Historic Environment Division (four registers), brownfield registers (Deep mode), and GDELT news (with a link and import when the provider refuses).
+  - A 17-stage pipeline with real progress, per-stage timings, cancellation and partial results.
+- **Evidence:** entity resolution with reasons and an official-ID merge guard, and five separate assessments (identity, history, current status, access, freshness). A closed business is never treated as an empty building, and condition never implies access.
+- **Safety and privacy:** no vacant private homes, no operational military or infrastructure; hazardous underground features generalised to ~1 km; local-only mode; no analytics.
+- **Map and dossiers:** MapLibre with RELIC's own styles, clustering, shape plus colour markers, measuring and drawing. Dossiers with timeline, evidence, attributed photos, Wikipedia, Historical Investigation, visiting information and light times.
+- **Ask RELIC:** answers from the retrieved records only, with numbered citations; inference and unknowns are kept apart; evasion advice is refused. An optional local model (Ollama) can reword answers, always marked unverified.
+- **Explorer:** journal (photos stay private; exports strip GPS), permission records, plans limited to authorised destinations (public access, written permission or an open day) with light, forecast and road estimates, events and a calendar.
+- **Area Watch:** follow an area and see what changed, checked only while RELIC is open.
+- **Library:** saved places, collections, grid/list/timeline/map views, reports (Markdown, HTML, print/PDF, GeoJSON), collection files to share, local corrections with report-to-source links.
+- **Windows app:** native HTTP client, SQLite storage, keys in Windows Credential Manager, custom title bar, tray, and installer.
+
+Community features (accounts, shared submissions) need a server and are not built. Full, honest status: [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ## Develop
 
 ```bash
-node tests/unit.test.mjs      # 47 core tests (synthetic fixtures)
+node tests/unit.test.mjs      # core tests (synthetic fixtures)
 node scripts/build.mjs        # writes dist/RELIC.html
-node tests/e2e.offline.mjs    # 25 UI checks in headless Chrome (needs Playwright + Chrome)
+node tests/e2e.offline.mjs    # UI checks in headless Chrome (Playwright + Chrome)
+node tests/a11y.mjs           # accessibility audit (axe-core too, if installed)
 ```
 
-Open `app/index.html` directly while developing (each module loads separately).
+Open `app/index.html` directly while developing. The Windows app is built by `.github/workflows/windows-desktop.yml` (Rust, Tauri v2, NSIS) on GitHub's Windows runners. Its test evidence is pushed to the `ci-results` branch, and the web test evidence to `ci-results-web`.
 
 ## Documentation
 
