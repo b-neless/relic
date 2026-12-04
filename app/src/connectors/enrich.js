@@ -70,7 +70,9 @@
   E.newsForName = async (name, place, signal) => {
     const n = String(name).replace(/["()]/g, '').trim();
     const query = '"' + n + '"' + (place ? ' "' + String(place).replace(/["()]/g, '') + '"' : '') + ' sourcecountry:UK';
-    const raw = await H().request('https://api.gdeltproject.org/api/v2/doc/doc?' + H().qs({ query, mode: 'ArtList', maxrecords: 30, format: 'json', sort: 'DateDesc' }), { signal, timeoutMs: 30000, as: 'text' });
+    let raw;
+    try { raw = await H().request('https://api.gdeltproject.org/api/v2/doc/doc?' + H().qs({ query, mode: 'ArtList', maxrecords: 30, format: 'json', sort: 'DateDesc' }), { signal, timeoutMs: 30000, as: 'text' }); }
+    catch (e) { if (e.kind === 'network') { const err = new H().SourceError('restricted', 'GDELT blocks direct browser requests'); err.viewUrl = R.connectors.gdelt.viewUrl(query); throw err; } throw e; }
     let j; try { j = JSON.parse(raw); } catch (e) { throw new H().SourceError('parse', 'GDELT: ' + String(raw).slice(0, 120)); }
     return (j.articles || []).map((x) => ({ id: 'gdelt:' + x.url, title: U().stripHtml(x.title), url: x.url, publisher: x.domain, seendate: x.seendate, retrievedAt: new Date().toISOString(), classification: R.news.classify(U().stripHtml(x.title), x.seendate) }));
   };

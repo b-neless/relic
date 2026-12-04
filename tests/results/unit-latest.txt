@@ -44,4 +44,4 @@ PASS | Exact day kept
 PASS | GDELT seendate parsed to day
 PASS | Entity report withholds generalised location
 
-45/45 passed · 2026-12-04T12:12:58.609Z · node v22.23.5
+45/45 passed · 2026-12-04T12:27:55.637Z · node v22.23.5

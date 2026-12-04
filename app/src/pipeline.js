@@ -15,7 +15,7 @@
   ];
   P.SOURCE_STATES = {
     pending: 'Waiting', running: 'Searching', ok: 'Returned results', zero: 'Returned zero results', failed: 'Failed', 'not-applicable': 'Not applicable to this area',
-    'not-configured': 'Not configured', 'skipped-budget': 'Skipped: area over limit', cancelled: 'Cancelled', disabled: 'Disabled in settings', 'not-searched': 'Not searched in this mode', restricted: 'Restricted'
+    'not-configured': 'Not configured', 'skipped-budget': 'Skipped: area over limit', cancelled: 'Cancelled', disabled: 'Disabled in settings', 'not-searched': 'Not searched in this mode', restricted: 'Restricted by provider (link and import offered)'
   };
 
   P.run = (params, hooks) => {
@@ -69,7 +69,7 @@
           s.state = s.count ? 'ok' : 'zero'; s.note = res.note || ''; s.capped = !!res.capped;
           s.retrievedAt = new Date().toISOString();
         } catch (e) {
-          s.state = e.kind === 'cancelled' ? 'cancelled' : 'failed'; s.error = e.message; job.errors.push(c.name + ': ' + e.message);
+          s.state = e.kind === 'cancelled' ? 'cancelled' : e.kind === 'restricted' ? 'restricted' : 'failed'; s.error = e.message; job.errors.push(c.name + ': ' + e.message);
         }
         s.ms = Date.now() - t0; s.stateLabel = P.SOURCE_STATES[s.state];
         done++; stage('query', 'running', done + ' of ' + runnable.length + ' complete');

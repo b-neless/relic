@@ -23,8 +23,9 @@
   const arcgisQuery = async (layerUrl, area, ctx, extra, maxPages) => {
     const out = []; let offset = 0, capped = false;
     for (let page = 0; page < (maxPages || 2); page++) {
-      const url = layerUrl + '/query?' + arcgisEnvelope(area.bbox) + '&' + H().qs(Object.assign({ outFields: '*', resultOffset: offset, resultRecordCount: 2000, where: '1=1' }, extra || {}));
-      const j = await H().json(url, { signal: ctx.signal, timeoutMs: 40000 });
+      const body = arcgisEnvelope(area.bbox) + '&' + H().qs(Object.assign({ outFields: '*', resultOffset: offset, resultRecordCount: 2000, where: '1=1' }, extra || {}));
+      // POST: category WHERE clauses can exceed URL length limits (HTTP 400 seen live on NHLE).
+      const j = await H().json(layerUrl + '/query', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctx.signal, timeoutMs: 40000 });
       if (j.error) throw new H().SourceError('http', 'ArcGIS error: ' + (j.error.message || JSON.stringify(j.error)).slice(0, 160));
       const f = j.features || [];
       out.push(...f);
@@ -118,11 +119,11 @@
       let note = '';
       if (r > C.wikidata.maxRadiusKm) { note = 'Radius capped at ' + C.wikidata.maxRadiusKm + ' km around the area centre (partial coverage).'; r = C.wikidata.maxRadiusKm; }
       const center = (a.radiusKm ? a.center : c);
-      const sparql = 'SELECT ?item ?itemLabel ?itemDescription ?coord (GROUP_CONCAT(DISTINCT ?classLabel;separator="|") AS ?classes) (GROUP_CONCAT(DISTINCT ?stateLabel;separator="|") AS ?states) (SAMPLE(?inception) AS ?inc) (SAMPLE(?dissolved) AS ?dis) (SAMPLE(?closed) AS ?clo) (SAMPLE(?opened) AS ?ope) (GROUP_CONCAT(DISTINCT ?herLabel;separator="|") AS ?heritage) (SAMPLE(?nhle) AS ?nhleId) (SAMPLE(?hes) AS ?hesId) (SAMPLE(?cadw) AS ?cadwId) (SAMPLE(?nib) AS ?nibId) (SAMPLE(?article) AS ?wp) (SAMPLE(?image) AS ?img) WHERE {' +
+      const sparql = 'SELECT ?item ?itemLabel ?itemDescription ?coord (GROUP_CONCAT(DISTINCT ?classLabel;separator="|") AS ?classes) (GROUP_CONCAT(DISTINCT CONCAT(?stateLabel, "@", COALESCE(STR(?stFrom), "")); separator="|") AS ?states) (SAMPLE(?inception) AS ?inc) (SAMPLE(?dissolved) AS ?dis) (SAMPLE(?closed) AS ?clo) (SAMPLE(?opened) AS ?ope) (GROUP_CONCAT(DISTINCT ?herLabel;separator="|") AS ?heritage) (SAMPLE(?nhle) AS ?nhleId) (SAMPLE(?hes) AS ?hesId) (SAMPLE(?cadw) AS ?cadwId) (SAMPLE(?nib) AS ?nibId) (SAMPLE(?article) AS ?wp) (SAMPLE(?image) AS ?img) WHERE {' +
         ' SERVICE wikibase:around { ?item wdt:P625 ?coord . bd:serviceParam wikibase:center "Point(' + center.lon.toFixed(5) + ' ' + center.lat.toFixed(5) + ')"^^geo:wktLiteral ; wikibase:radius "' + r.toFixed(2) + '" . }' +
         ' FILTER(EXISTS{?item wdt:P5817 []} || EXISTS{?item wdt:P576 []} || EXISTS{?item wdt:P3999 []} || EXISTS{?item wdt:P1435 []})' +
         ' OPTIONAL { ?item wdt:P31 ?class . ?class rdfs:label ?classLabel . FILTER(LANG(?classLabel)="en") }' +
-        ' OPTIONAL { ?item wdt:P5817 ?state . ?state rdfs:label ?stateLabel . FILTER(LANG(?stateLabel)="en") }' +
+        ' OPTIONAL { ?item p:P5817 ?st . ?st ps:P5817 ?state . FILTER NOT EXISTS { ?st pq:P582 [] } OPTIONAL { ?st pq:P580 ?stFrom } ?state rdfs:label ?stateLabel . FILTER(LANG(?stateLabel)="en") }' +
         ' OPTIONAL { ?item wdt:P571 ?inception } OPTIONAL { ?item wdt:P576 ?dissolved } OPTIONAL { ?item wdt:P3999 ?closed } OPTIONAL { ?item wdt:P1619 ?opened }' +
         ' OPTIONAL { ?item wdt:P1435 ?her . ?her rdfs:label ?herLabel . FILTER(LANG(?herLabel)="en") }' +
         ' OPTIONAL { ?item wdt:P1216 ?nhle } OPTIONAL { ?item wdt:P709 ?hes } OPTIONAL { ?item wdt:P1459 ?cadw } OPTIONAL { ?item wdt:P1460 ?nib }' +
@@ -139,13 +140,16 @@
         const m = (v('coord') || '').match(/Point\(([-\d.eE]+) ([-\d.eE]+)\)/);
         if (!m) continue;
         const classes = (v('classes') || '').split('|').filter(Boolean);
-        const states = (v('states') || '').split('|').filter(Boolean);
+        // Only current (not ended) state-of-use statements, with their start date when given.
+        const stateParts = (v('states') || '').split('|').filter(Boolean).map((x) => { const i = x.lastIndexOf('@'); return { label: x.slice(0, i), from: U().wikidataDate(x.slice(i + 1)) }; });
+        const states = stateParts.map((x) => x.label);
         const claims = [], events = [];
-        for (const s of states) { const hit = STATE_MAP.find(([rx]) => rx.test(s)); if (hit) claims.push({ kind: 'status', value: hit[1], subject: 'structure', date: null, text: 'Wikidata state of use: ' + s + ' (P5817, undated in this query)' }); }
+        for (const st of stateParts) { const hit = STATE_MAP.find(([rx]) => rx.test(st.label)); if (hit) claims.push({ kind: 'status', value: hit[1], subject: 'structure', date: st.from, dateKind: st.from ? 'event' : null, text: 'Wikidata state of use: ' + st.label + (st.from ? ' (since ' + U().fmtDate(st.from) + ')' : ' (no start date given)') }); }
         const inc = U().wikidataDate(v('inc')), dis = U().wikidataDate(v('dis')), clo = U().wikidataDate(v('clo')), ope = U().wikidataDate(v('ope'));
         if (inc) events.push({ date: inc, type: 'construction', label: 'Inception (Wikidata P571)' });
         if (ope) events.push({ date: ope, type: 'opening', label: 'Official opening (Wikidata P1619)' });
         if (clo) { events.push({ date: clo, type: 'closure', label: 'Official closure (Wikidata P3999)' }); claims.push({ kind: 'status', value: 'reported-closed', subject: 'structure', date: clo, dateKind: 'event', text: 'Wikidata date of official closure: ' + U().fmtDate(clo) }); }
+        if (clo && ope && U().dateSortKey(ope) > U().dateSortKey(clo)) claims.push({ kind: 'status', value: 'reopened', subject: 'structure', date: ope, dateKind: 'event', text: 'Wikidata official opening (' + U().fmtDate(ope) + ') is later than its closure (' + U().fmtDate(clo) + ').' });
         if (dis) {
           const demol = states.some((s) => /demolish|destroyed/i.test(s));
           events.push({ date: dis, type: demol ? 'demolition' : 'end', label: demol ? 'Demolished (Wikidata P576)' : 'End date recorded (Wikidata P576: dissolved, abolished or demolished)' });
@@ -413,15 +417,35 @@
       const place = String(a.newsName).replace(/["()]/g, '').trim();
       const query = '"' + place + '" (closed OR closure OR closes OR demolition OR demolished OR derelict OR abandoned OR restoration OR restored OR reopen OR reopens OR "planning application" OR "listed building" OR heritage OR conversion OR converted) sourcecountry:UK';
       const url = 'https://api.gdeltproject.org/api/v2/doc/doc?' + H().qs({ query, mode: 'ArtList', maxrecords: 100, format: 'json', sort: 'DateDesc' });
-      const raw = await H().request(url, { signal: ctx.signal, timeoutMs: 30000, as: 'text' });
+      C.gdelt.lastQuery = query;
+      let raw;
+      try { raw = await H().request(url, { signal: ctx.signal, timeoutMs: 30000, as: 'text' }); }
+      catch (e) {
+        if (e.kind === 'network') throw new H().SourceError('restricted', 'GDELT does not allow direct browser requests (no CORS header). Open the results on GDELT and import them from the News view.');
+        throw e;
+      }
       let j;
       try { j = JSON.parse(raw); } catch (e) { throw new H().SourceError('parse', 'GDELT: ' + String(raw).slice(0, 140)); }
-      const arts = (j.articles || []).filter((x) => !x.language || /english/i.test(x.language)).map((x) => ({
-        id: 'gdelt:' + x.url, title: U().stripHtml(x.title), url: x.url, publisher: x.domain, seendate: x.seendate, sourcecountry: x.sourcecountry,
-        retrievedAt: nowIso(), classification: R.news.classify(U().stripHtml(x.title), x.seendate), area: a.label, place
-      }));
+      const arts = C.gdelt.toArticles(j.articles || [], a.label, place);
       return { records: [], articles: arts, note: arts.length + ' articles mentioning "' + place + '" with heritage or closure terms' };
     }
+  };
+
+  C.gdelt.toArticles = (list, area, place) => list.filter((x) => !x.language || /english/i.test(x.language)).filter((x) => x.url && x.title).map((x) => ({
+    id: 'gdelt:' + x.url, title: U().stripHtml(x.title), url: x.url, publisher: x.domain || (x.url.match(/^https?:\/\/([^/]+)/) || [])[1] || '', seendate: x.seendate, sourcecountry: x.sourcecountry,
+    retrievedAt: nowIso(), classification: R.news.classify(U().stripHtml(x.title), x.seendate), area, place
+  }));
+  C.gdelt.viewUrl = (query, format) => 'https://api.gdeltproject.org/api/v2/doc/doc?' + H().qs({ query, mode: 'ArtList', maxrecords: 100, format: format || 'html', sort: 'DateDesc' });
+  /* User-assisted import of a GDELT JSON (format=json) or CSV export. */
+  C.gdelt.parseImport = (text) => {
+    const t = String(text || '').trim();
+    if (t.startsWith('{')) return JSON.parse(t).articles || [];
+    const rows = t.split(/\r?\n/).filter(Boolean).map((l) => { const out = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; });
+    const head = rows.shift().map((h) => h.toLowerCase());
+    const col = (...names) => head.findIndex((h) => names.some((n) => h.includes(n)));
+    const iu = col('url'), it = col('title'), id = col('date', 'seen');
+    if (iu < 0 || it < 0) throw new Error('Unrecognised GDELT file: expected URL and Title columns');
+    return rows.map((r) => ({ url: r[iu], title: r[it], seendate: id >= 0 ? r[id].replace(/[^0-9T]/g, '').replace(/^(\d{8})(\d{6})$/, '$1T$2Z') : null }));
   };
 
   C.ORDER = ['osm', 'wikidata', 'nhle', 'har', 'hes', 'cadw', 'hed', 'planning', 'gdelt'];

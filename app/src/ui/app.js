@@ -435,6 +435,19 @@
     if (target) A.openEntity(target.id, false);
   };
 
+  /* User-assisted news import (GDELT JSON/CSV saved by the user). */
+  A.importNews = (list) => {
+    if (!S.job) throw new Error('Run a search first');
+    const arts = R.connectors.gdelt.toArticles(list, S.job.area.label, S.job.area.newsName).filter((a) => !S.articles.some((x) => x.id === a.id));
+    arts.forEach((a) => { a.imported = true; });
+    S.articles = S.articles.concat(arts); S.job.articles = S.articles;
+    const linked = R.resolve.attachArticles(S.entities, arts, new Date());
+    arts.forEach((a) => { a.linked = linked.has(a.id); });
+    S.job.sources.gdelt.note = arts.length + ' headlines imported by you from GDELT'; S.job.sources.gdelt.count = S.articles.length;
+    A.snapshot(S.job); A.refresh();
+    return arts.length;
+  };
+
   A.areaReport = () => {
     if (!S.job) return;
     const md = R.report.areaMarkdown(S.job, S.filtered, S.articles.filter((a) => a.classification.primary));
@@ -476,7 +489,9 @@
         p.querySelector('#lArea').addEventListener('change', (e) => { const m = R.mapview.map; if (!m) return; ['area-fill', 'area-line'].forEach((l) => m.getLayer(l) && m.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none')); });
       });
     });
-    $('#tLegend').addEventListener('click', (ev) => { const l = $('#legend'); l.hidden = !l.hidden; ev.currentTarget.setAttribute('aria-pressed', !l.hidden); });
+    $('#tLegend').addEventListener('click', (ev) => { const l = $('#legend'); l.hidden = !l.hidden; ev.currentTarget.setAttribute('aria-pressed', !l.hidden); R.store.setting('legendHidden', l.hidden); });
+    const lh = R.store.setting('legendHidden'); const hideLegend = lh == null ? window.innerHeight < 820 : lh;
+    $('#legend').hidden = hideLegend; $('#tLegend').setAttribute('aria-pressed', !hideLegend);
     $('#tView').addEventListener('click', () => { S.areaMode = 'view'; A.renderTopbar(); A.search($('#q').value); });
     $('#tDraw').addEventListener('click', () => { S.areaMode = 'polygon'; A.renderTopbar(); A.startDraw(); });
     $('#tMeasure').addEventListener('click', (ev) => {

@@ -126,7 +126,7 @@ select.ctl { padding-right: 26px; appearance: none; background-image: linear-gra
 .opt:hover { background: var(--panel2); }
 .opt[aria-checked="true"] { color: var(--bronze); }
 .opt input { accent-color: var(--sage); }
-.legend { position: absolute; left: 10px; bottom: 26px; z-index: 2; background: rgba(16,20,17,.9); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 10px; font-size: 11.5px; display: grid; gap: 3px; color: var(--ink2); max-width: 260px; }
+.legend { position: absolute; left: 10px; bottom: 30px; z-index: 2; max-height: calc(100% - 140px); overflow: auto; background: rgba(16,20,17,.9); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 10px; font-size: 11.5px; display: grid; gap: 3px; color: var(--ink2); max-width: 260px; }
 :root[data-theme="light"] .legend { background: rgba(247,244,237,.94); }
 .legend div { display: flex; align-items: center; gap: 8px; }
 .legend svg { width: 16px; height: 16px; flex: none; }

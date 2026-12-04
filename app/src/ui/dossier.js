@@ -214,7 +214,7 @@
       const fresh = arts.filter((a) => !(e.articles || []).some((x) => x.url === a.url));
       R.resolve.attachArticles([e], fresh, new Date());
       ran.push('News (GDELT, recent window): ' + arts.length + ' articles found, ' + ((e.articles || []).length - before) + ' linked by headline');
-    } catch (err) { ran.push('News (GDELT): failed (' + err.message + ')'); }
+    } catch (err) { ran.push(err.viewUrl ? { text: 'News (GDELT): the provider blocks direct browser requests. ', link: err.viewUrl, linkText: 'Open this name search on GDELT' } : 'News (GDELT): failed (' + err.message + ')'); }
     e.events.sort((a, b) => (U().dateSortKey(a.date) || 0) - (U().dateSortKey(b.date) || 0));
     R.resolve.evaluate(e, new Date());
     e._investigation = { at: new Date().toISOString(), ran };
@@ -224,7 +224,7 @@
   };
   X.showInvestigation = (inv) => {
     const box = D().$('#invest', X.host); if (!box) return;
-    box.innerHTML = '<div class="callout"><strong>Historical Investigation, ' + D().ago(inv.at) + '.</strong><ul class="small" style="margin:6px 0 0;padding-left:18px">' + inv.ran.map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul><span class="small muted">Archives without open APIs (National Archives Discovery, Britain from Above, local HERs) are not searched automatically. Open them from Sources.</span></div>';
+    box.innerHTML = '<div class="callout"><strong>Historical Investigation, ' + D().ago(inv.at) + '.</strong><ul class="small" style="margin:6px 0 0;padding-left:18px">' + inv.ran.map((r) => '<li>' + (typeof r === 'string' ? esc(r) : esc(r.text) + '<a href="' + esc(r.link) + '" target="_blank" rel="noopener">' + esc(r.linkText) + '</a>') + '</li>').join('') + '</ul><span class="small muted">Archives without open APIs (National Archives Discovery, Britain from Above, local HERs) are not searched automatically. Open them from Sources.</span></div>';
   };
 
   X.collectDialog = (e) => {
