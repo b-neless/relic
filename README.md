@@ -2,13 +2,19 @@
 
 **Discover the forgotten.** RELIC is a UK urban-heritage research application. Search any area of England, Scotland, Wales or Northern Ireland and it queries official heritage registers, OpenStreetMap, Wikidata, planning data and recent news. It links the evidence for each place and shows how strong that evidence is, with history, current status and access kept apart, because a closed business is not an empty building and an empty building is not an invitation.
 
+## ⬇ [Download RELIC for Windows (RELIC-Setup.exe)](https://github.com/b-neless/relic/releases/latest/download/RELIC-Setup.exe)
+
+One click downloads the installer. Double-click it, then press **Next**, **Next**, **Finish** and RELIC opens. It installs for your Windows user only: no administrator rights, about 10 MB. Windows 10 and 11 (64-bit).
+
+> The installer isn't code-signed yet, so Windows may show **"Windows protected your PC"**. Choose **More info → Run anyway**. Each installer is built from this repository and tested automatically on Windows before release ([all releases](https://github.com/b-neless/relic/releases)).
+
 ![RELIC research results for Kidderminster (live data)](docs/screenshots/live-01-kidderminster-results.jpg)
 
 ![The installed Windows app during an automated test on a GitHub Windows runner (live data)](docs/screenshots/windows-ci-app-03-dossier.png)
 
 ## Run it
 
-**Windows app.** Download the latest `RELIC_0.2.0_x64-setup.exe` from this repository's Releases (or the `RELIC-windows-installer` artifact of the latest *Windows desktop build* workflow run) and run it. It installs for your user only; no administrator rights are needed. The installer is not code-signed yet, so Windows SmartScreen will warn first ("More info" → "Run anyway").
+**Windows app.** Use the download link at the top of this page (always the latest release). To remove RELIC later, go to Windows Settings → Apps → Installed apps → RELIC → Uninstall. Your saved research stays in `%APPDATA%\uk.relic.heritage` unless you delete it.
 
 **In a browser.** Open `dist/RELIC.html` in Chrome or Edge with an internet connection. Nothing to install.
 

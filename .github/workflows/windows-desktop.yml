@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Publish a pre-release with the installer'
+        description: 'Publish a release with the installer (marked latest)'
         type: boolean
         default: false
 
@@ -89,17 +89,31 @@ jobs:
           name: RELIC-windows-installer
           path: release-installer/*.exe
 
-      - name: Publish pre-release with installer
+      - name: Stable download name (README links to releases/latest/download/RELIC-Setup.exe)
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        shell: bash
+        run: |
+          mkdir -p release-stable
+          cp release-installer/*.exe release-stable/RELIC-Setup.exe
+          sha256sum release-installer/*.exe release-stable/RELIC-Setup.exe
+
+      - name: Publish release with installer (marked latest)
         if: github.event_name == 'workflow_dispatch' && inputs.release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: desktop-v0.2.0-ci.${{ github.run_number }}
-          name: RELIC desktop 0.2.0 (CI build ${{ github.run_number }})
-          prerelease: true
+          tag_name: desktop-v0.2.0-build.${{ github.run_number }}
+          name: RELIC 0.2.0 for Windows (build ${{ github.run_number }})
+          prerelease: false
+          make_latest: 'true'
           body: |
-            Automated Windows build from ${{ github.sha }}. Unsigned: Windows SmartScreen will warn before installing.
-            Installed-app smoke test results: see the `ci-results` branch (ci-windows/).
-          files: release-installer/*.exe
+            **Download `RELIC-Setup.exe`** below and double-click it. It installs for your Windows user only (no administrator rights) and can start RELIC when it finishes.
+
+            The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**.
+
+            Built and tested automatically from ${{ github.sha }} on a Windows runner: silent install, two launches, an in-app test with a live search, then uninstall. The results are on the `ci-results` branch (`ci-windows/`). `RELIC-Setup.exe` and `RELIC_0.2.0_x64-setup.exe` are the same file.
+          files: |
+            release-stable/RELIC-Setup.exe
+            release-installer/*.exe
 
       - name: Push test evidence to ci-results branch
         if: always()
